@@ -28,3 +28,7 @@ _To be completed._
 - [0004. Keycloak as the authorization server](docs/decisions/0004-keycloak.md)
 - [0005. Login by redirection with a Backend for Frontend, behind a reverse proxy](docs/decisions/0005-backend-for-frontend.md)
 - [0006. Account deactivation with back-channel logout](docs/decisions/0006-account-deactivation-back-channel-logout.md)
+
+## AI usage
+
+See [AI_USAGE.md](AI_USAGE.md) for how AI tools were used and how their output was validated.
