@@ -12,8 +12,19 @@ _To be completed._
 
 ## Technical choices
 
-_To be completed._
+- **Architecture:** three tiers (an Angular app in the browser, a Spring Boot backend, a PostgreSQL database) plus Keycloak for login. The backend is organised in layers (controller, service, repository): with one entity and very little business logic, hexagonal or Clean Architecture would add code without any benefit today.
+- **Database:** PostgreSQL, with the schema managed by Flyway migrations, which PostgreSQL runs inside transactions.
+- **Frontend:** Angular, which provides routing, forms with validation, and an HTTP client that adds the CSRF header automatically. Its classes, services and dependency injection resemble Spring Boot.
+- **Authentication:** OAuth 2.0 with OpenID Connect, with Keycloak as the authorization server. Users log in on Keycloak's own login page (Authorization Code flow).
+- **Backend for Frontend:** the backend keeps the tokens in a server-side session; the browser holds only an HttpOnly session cookie, so no script in the page can steal a token. Spring's CSRF protection covers the cookie.
+- **Reverse proxy:** in its own container, it serves the compiled Angular app and forwards API and login requests to the backend, so both share one origin.
+- **Account deactivation:** OpenID Connect Back-Channel Logout. When an administrator ends a user's session in Keycloak, Keycloak notifies the backend, which destroys the matching session immediately.
 
 ## Decision records
 
-_To be completed._
+- [0001. Three-tier architecture with a layered backend](docs/decisions/0001-three-tier-layered-architecture.md)
+- [0002. PostgreSQL](docs/decisions/0002-postgresql.md)
+- [0003. Angular for the frontend](docs/decisions/0003-angular.md)
+- [0004. Keycloak as the authorization server](docs/decisions/0004-keycloak.md)
+- [0005. Login by redirection with a Backend for Frontend, behind a reverse proxy](docs/decisions/0005-backend-for-frontend.md)
+- [0006. Account deactivation with back-channel logout](docs/decisions/0006-account-deactivation-back-channel-logout.md)
