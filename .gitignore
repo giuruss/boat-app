@@ -1,0 +1,16 @@
+# Backend build output (Maven)
+target/
+
+# Frontend build output (Angular)
+dist/
+.angular/
+
+# Frontend dependencies
+node_modules/
+
+# IDE files (IntelliJ IDEA)
+.idea/
+*.iml
+
+# Local environment variables
+.env
