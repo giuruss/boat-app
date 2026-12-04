@@ -39,6 +39,7 @@ cd backend
 ## Technical choices
 
 - **Architecture:** three tiers (an Angular app in the browser, a Spring Boot backend, a PostgreSQL database) plus Keycloak for login. The backend is organised in layers (controller, service, repository): with one entity and very little business logic, hexagonal or Clean Architecture would add code without any benefit today.
+- **Packages:** code is organised by feature (one package per feature), with the controller, service and repository layers as classes inside it.
 - **Java 25:** the current long-term support release, fully supported by Spring Boot 4.
 - **Database:** PostgreSQL, with the schema managed by Flyway migrations, which PostgreSQL runs inside transactions.
 - **Frontend:** Angular, which provides routing, forms with validation, and an HTTP client that adds the CSRF header automatically. Its classes, services and dependency injection resemble Spring Boot.

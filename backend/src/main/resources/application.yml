@@ -4,3 +4,6 @@ spring:
   jpa:
     # Database access stays in the service layer: no lazy loading while the response is written.
     open-in-view: false
+    hibernate:
+      # Flyway alone changes the schema; Hibernate only checks that the entities match it at startup.
+      ddl-auto: validate
