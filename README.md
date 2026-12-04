@@ -4,15 +4,42 @@ A small full-stack web application in which authenticated users manage a fleet o
 
 ## Prerequisites
 
-_To be completed._
+- To run the application: Docker with Docker Compose.
+- To run the tests outside Docker: JDK 25 and a running Docker (the integration tests start PostgreSQL with Testcontainers). No Maven installation is needed: the project uses the Maven wrapper.
 
 ## Build and run
 
-_To be completed._
+From the repository root:
+
+```sh
+docker compose up --build
+```
+
+This builds the backend image and starts PostgreSQL and the backend. Until the reverse proxy is added, the backend is temporarily published on http://localhost:8080.
+
+To stop the application:
+
+```sh
+docker compose down
+```
+
+The database data is kept in a Docker volume between runs. To stop the application and delete the data:
+
+```sh
+docker compose down -v
+```
+
+## Running the tests
+
+```sh
+cd backend
+./mvnw verify
+```
 
 ## Technical choices
 
 - **Architecture:** three tiers (an Angular app in the browser, a Spring Boot backend, a PostgreSQL database) plus Keycloak for login. The backend is organised in layers (controller, service, repository): with one entity and very little business logic, hexagonal or Clean Architecture would add code without any benefit today.
+- **Java 25:** the current long-term support release, fully supported by Spring Boot 4.
 - **Database:** PostgreSQL, with the schema managed by Flyway migrations, which PostgreSQL runs inside transactions.
 - **Frontend:** Angular, which provides routing, forms with validation, and an HTTP client that adds the CSRF header automatically. Its classes, services and dependency injection resemble Spring Boot.
 - **Authentication:** OAuth 2.0 with OpenID Connect, with Keycloak as the authorization server. Users log in on Keycloak's own login page (Authorization Code flow).
