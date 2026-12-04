@@ -35,3 +35,24 @@ jobs:
       # before anyone runs docker compose up.
       - name: Build the Docker images
         run: docker compose build
+
+      # Smoke test: start the real images, as docker compose up does, and call the API.
+      - name: Start the stack
+        run: docker compose up -d
+
+      - name: Call the API on the running stack
+        run: |
+          # The backend needs a few seconds to start: retry for up to about a minute.
+          curl --fail --silent --show-error \
+            --retry 30 --retry-delay 2 --retry-all-errors \
+            --output page.json http://localhost:8080/api/boats
+          # The answer must be a page in the stable format, with the configured default size.
+          jq -e '(.content | type == "array") and .page.size == 10' page.json
+
+      - name: Show the container logs
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
