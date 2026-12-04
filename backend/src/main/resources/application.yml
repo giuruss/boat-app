@@ -7,3 +7,11 @@ spring:
     hibernate:
       # Flyway alone changes the schema; Hibernate only checks that the entities match it at startup.
       ddl-auto: validate
+  data:
+    web:
+      pageable:
+        # A page fits on a phone screen; a client cannot request huge pages.
+        default-page-size: 10
+        max-page-size: 100
+        # Spring Data's stable JSON page format: content, plus page (size, number, totalElements, totalPages).
+        serialization-mode: via-dto

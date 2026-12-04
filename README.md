@@ -15,7 +15,7 @@ From the repository root:
 docker compose up --build
 ```
 
-This builds the backend image and starts PostgreSQL and the backend. Until the reverse proxy is added, the backend is temporarily published on http://localhost:8080.
+This builds the backend image and starts PostgreSQL and the backend. Until the reverse proxy is added, the backend is temporarily published on http://localhost:8080, and the API can be tried in Swagger UI at http://localhost:8080/swagger-ui.html.
 
 To stop the application:
 
@@ -42,6 +42,7 @@ cd backend
 - **Packages:** code is organised by feature (one package per feature), with the controller, service and repository layers as classes inside it.
 - **Java 25:** the current long-term support release, fully supported by Spring Boot 4.
 - **Database:** PostgreSQL, with the schema managed by Flyway migrations, which PostgreSQL runs inside transactions.
+- **Open-in-view disabled:** database access stays in the service layer, so no hidden lazy-loading queries run while the response is written, and a mistake shows up as a visible error instead.
 - **Frontend:** Angular, which provides routing, forms with validation, and an HTTP client that adds the CSRF header automatically. Its classes, services and dependency injection resemble Spring Boot.
 - **API:** REST endpoints under `/api/boats`, paginated by page number with a fixed order (newest first), and errors in the standard Problem Details format (RFC 9457), with the invalid fields listed.
 - **Authentication:** OAuth 2.0 with OpenID Connect, with Keycloak as the authorization server. Users log in on Keycloak's own login page (Authorization Code flow).

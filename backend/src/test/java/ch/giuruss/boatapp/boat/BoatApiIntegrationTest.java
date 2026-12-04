@@ -1,0 +1,72 @@
+package ch.giuruss.boatapp.boat;
+
+import static org.hamcrest.Matchers.contains;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Instant;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.json.JsonCompareMode;
+import org.springframework.test.web.servlet.MockMvc;
+
+import ch.giuruss.boatapp.TestcontainersConfiguration;
+
+/**
+ * The normal path of each endpoint, through the whole backend, against PostgreSQL in Testcontainers.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class BoatApiIntegrationTest {
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@Autowired
+	private BoatRepository boatRepository;
+
+	@BeforeEach
+	void emptyTheFleet() {
+		boatRepository.deleteAll();
+	}
+
+	@Test
+	void listReturnsNewestFirstWithTheIdBreakingTies() throws Exception {
+		Instant earlier = Instant.parse("2026-12-01T08:00:00Z");
+		Instant later = Instant.parse("2026-12-02T08:00:00Z");
+		boatRepository.save(new Boat("Oldest", null, earlier));
+		boatRepository.save(new Boat("Same date, lower id", null, later));
+		boatRepository.save(new Boat("Same date, higher id", null, later));
+
+		mockMvc.perform(get("/api/boats"))
+				.andExpect(status().isOk())
+				// contains() checks the elements in this exact order.
+				.andExpect(jsonPath("$.content[*].name")
+						.value(contains("Same date, higher id", "Same date, lower id", "Oldest")))
+				.andExpect(jsonPath("$.page.size").value(10))
+				.andExpect(jsonPath("$.page.number").value(0))
+				.andExpect(jsonPath("$.page.totalElements").value(3))
+				.andExpect(jsonPath("$.page.totalPages").value(1));
+	}
+
+	@Test
+	void listOfAnEmptyFleetIsAnEmptyPage() throws Exception {
+		mockMvc.perform(get("/api/boats"))
+				.andExpect(status().isOk())
+				.andExpect(content().json("""
+						{
+						  "content": [],
+						  "page": { "size": 10, "number": 0, "totalElements": 0, "totalPages": 0 }
+						}
+						""", JsonCompareMode.STRICT));
+	}
+
+}
