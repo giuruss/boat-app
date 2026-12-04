@@ -1,3 +1,6 @@
 spring:
   application:
     name: boat-app
+  jpa:
+    # Database access stays in the service layer: no lazy loading while the response is written.
+    open-in-view: false
