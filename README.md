@@ -42,6 +42,7 @@ cd backend
 - **Java 25:** the current long-term support release, fully supported by Spring Boot 4.
 - **Database:** PostgreSQL, with the schema managed by Flyway migrations, which PostgreSQL runs inside transactions.
 - **Frontend:** Angular, which provides routing, forms with validation, and an HTTP client that adds the CSRF header automatically. Its classes, services and dependency injection resemble Spring Boot.
+- **API:** REST endpoints under `/api/boats`, paginated by page number with a fixed order (newest first), and errors in the standard Problem Details format (RFC 9457), with the invalid fields listed.
 - **Authentication:** OAuth 2.0 with OpenID Connect, with Keycloak as the authorization server. Users log in on Keycloak's own login page (Authorization Code flow).
 - **Backend for Frontend:** the backend keeps the tokens in a server-side session; the browser holds only an HttpOnly session cookie, so no script in the page can steal a token. Spring's CSRF protection covers the cookie.
 - **Reverse proxy:** in its own container, it serves the compiled Angular app and forwards API and login requests to the backend, so both share one origin.
@@ -55,6 +56,7 @@ cd backend
 - [0004. Keycloak as the authorization server](docs/decisions/0004-keycloak.md)
 - [0005. Login by redirection with a Backend for Frontend, behind a reverse proxy](docs/decisions/0005-backend-for-frontend.md)
 - [0006. Account deactivation with back-channel logout](docs/decisions/0006-account-deactivation-back-channel-logout.md)
+- [0007. Boat API contract](docs/decisions/0007-boat-api-contract.md)
 
 ## AI usage
 
