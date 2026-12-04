@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# The workflow token can only read the repository.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      # The runner provides Docker, so the Testcontainers integration tests can start PostgreSQL.
+      - name: Build and test the backend
+        working-directory: backend
+        run: ./mvnw --batch-mode verify
+
+      # The CI also builds the images, to catch a broken Dockerfile or Compose file
+      # before anyone runs docker compose up.
+      - name: Build the Docker images
+        run: docker compose build
