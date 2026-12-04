@@ -1,0 +1,31 @@
+services:
+  postgres:
+    image: postgres:18
+    # Development-only credentials: never reuse them in production.
+    environment:
+      POSTGRES_DB: boatapp
+      POSTGRES_USER: boatapp
+      POSTGRES_PASSWORD: boatapp
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U boatapp -d boatapp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/boatapp
+      SPRING_DATASOURCE_USERNAME: boatapp
+      SPRING_DATASOURCE_PASSWORD: boatapp
+    # Temporary: published until the reverse proxy is added.
+    ports:
+      - "8080:8080"
+
+volumes:
+  postgres-data:
