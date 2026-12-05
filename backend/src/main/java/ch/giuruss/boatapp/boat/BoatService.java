@@ -66,6 +66,16 @@ class BoatService {
 	}
 
 	/**
+	 * Deletes a boat. Spring Data's deleteById ignores an unknown id silently, so the boat is loaded first: an unknown
+	 * id answers 404.
+	 */
+	@Transactional
+	void delete(long id) {
+		Boat boat = boatRepository.findById(id).orElseThrow(() -> new BoatNotFoundException(id));
+		boatRepository.delete(boat);
+	}
+
+	/**
 	 * Trims the description, and stores an empty or blank one as null: one single way to say a boat has none.
 	 */
 	private static String normalizeDescription(String description) {

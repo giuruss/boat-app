@@ -2,6 +2,7 @@ package ch.giuruss.boatapp.boat;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -101,6 +102,15 @@ class BoatApiIntegrationTest {
 		mockMvc.perform(get(created.getResponse().getHeader(HttpHeaders.LOCATION)))
 				.andExpect(status().isOk())
 				.andExpect(content().json(created.getResponse().getContentAsString(), JsonCompareMode.STRICT));
+	}
+
+	@Test
+	void deletedBoatIsGone() throws Exception {
+		Boat saved = boatRepository.save(new Boat("Sea Breeze", null, Instant.parse("2026-12-04T10:15:30.123456Z")));
+
+		mockMvc.perform(delete("/api/boats/" + saved.getId())).andExpect(status().isNoContent());
+
+		mockMvc.perform(get("/api/boats/" + saved.getId())).andExpect(status().isNotFound());
 	}
 
 	@Test

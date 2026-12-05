@@ -3,6 +3,7 @@ package ch.giuruss.boatapp.boat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -141,6 +142,24 @@ class BoatServiceTest {
 
 		assertThatThrownBy(() -> boatService.update(42L, new BoatRequest("New name", null)))
 				.isInstanceOf(BoatNotFoundException.class);
+	}
+
+	@Test
+	void deleteRemovesTheBoat() {
+		Boat boat = withId(new Boat("Sea Breeze", null, Instant.parse("2026-12-04T10:15:30.123456Z")), 7L);
+		when(boatRepository.findById(7L)).thenReturn(Optional.of(boat));
+
+		boatService.delete(7L);
+
+		verify(boatRepository).delete(boat);
+	}
+
+	@Test
+	void deleteOfAnUnknownIdThrowsBoatNotFoundAndDeletesNothing() {
+		when(boatRepository.findById(42L)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> boatService.delete(42L)).isInstanceOf(BoatNotFoundException.class);
+		verify(boatRepository, never()).delete(any());
 	}
 
 	/** Plays the database's part: gives the saved boat its generated id. */

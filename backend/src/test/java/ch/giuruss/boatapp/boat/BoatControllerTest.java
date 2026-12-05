@@ -3,9 +3,11 @@ package ch.giuruss.boatapp.boat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -228,6 +230,26 @@ class BoatControllerTest {
 						  "errors": [ { "field": "name", "message": "Name is required." } ] }
 						""", JsonCompareMode.STRICT));
 		verifyNoInteractions(boatService);
+	}
+
+	@Test
+	void deleteAnswers204WithNoBody() throws Exception {
+		mockMvc.perform(delete("/api/boats/7"))
+				.andExpect(status().isNoContent())
+				.andExpect(content().string(""));
+		verify(boatService).delete(7L);
+	}
+
+	@Test
+	void deleteOfAnUnknownIdIsA404ProblemDetail() throws Exception {
+		doThrow(new BoatNotFoundException(42L)).when(boatService).delete(42L);
+
+		mockMvc.perform(delete("/api/boats/42"))
+				.andExpect(status().isNotFound())
+				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(content().json("""
+						{ "title": "Not Found", "status": 404, "detail": "Boat 42 does not exist." }
+						""", JsonCompareMode.STRICT));
 	}
 
 	@Test
