@@ -18,7 +18,9 @@ docker compose up --build
 
 This builds the backend and frontend images and starts PostgreSQL, the backend, Keycloak and the reverse proxy. Open the application at http://localhost:8080: the reverse proxy (nginx) serves the Angular app there and forwards the API, login and logout requests to the backend, which is not published on the host.
 
-Every request needs a login: the app sends the browser to Keycloak's login page, where you log in as one of the test users below. The browser then holds a session, and the API answers in the same browser, for example at http://localhost:8080/api/boats; without a session, it answers 401. Swagger UI is at http://localhost:8080/swagger-ui.html, behind the same login. Logging out from the app ends the session in the application and in Keycloak, so the next login asks for the password again.
+Every request needs a login: the app sends the browser to Keycloak's login page, where you log in as one of the test users below. The browser then holds a session, and the API answers in the same browser, for example at http://localhost:8080/api/boats; without a session, it answers 401. Logging out from the app ends the session in the application and in Keycloak, so the next login asks for the password again.
+
+Swagger UI, meant for developers, is at http://localhost:8080/swagger-ui.html, behind the same login. Its Try it out works for every endpoint, including those that change data, since it sends the CSRF token as the Angular app does. There are no roles, so any logged-in user can open it. A real production would disable it, with the properties `springdoc.swagger-ui.enabled` and `springdoc.api-docs.enabled` set to `false` (for example through the environment variables `SPRINGDOC_SWAGGERUI_ENABLED` and `SPRINGDOC_APIDOCS_ENABLED`), or restrict it to a developer role, which is not just a property: it needs a role in Keycloak and an access rule in `SecurityConfiguration`.
 
 ### Keycloak
 

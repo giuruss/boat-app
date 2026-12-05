@@ -22,6 +22,13 @@ server:
   # Safe only because the backend is reachable through the proxy alone, which overwrites these headers.
   forward-headers-strategy: framework
 
+springdoc:
+  swagger-ui:
+    csrf:
+      # Swagger UI copies the XSRF-TOKEN cookie into the X-XSRF-TOKEN header, as Angular does, so that Try it out
+      # works for the requests that change data. The default cookie and header names are the ones Spring uses.
+      enabled: true
+
 boat-app:
   keycloak:
     # From the environment only, with no default: the backend refuses to start if one is missing,
