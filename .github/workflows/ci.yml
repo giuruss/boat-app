@@ -55,8 +55,9 @@ jobs:
 
       - name: Check that the login address redirects to Keycloak
         run: |
+          # The final newline matters: without it, read returns 1 at the end of its input, and bash -e stops.
           read -r status location < <(curl --silent --show-error --output /dev/null \
-            --write-out '%{http_code} %{redirect_url}' http://localhost:8080/oauth2/authorization/keycloak)
+            --write-out '%{http_code} %{redirect_url}\n' http://localhost:8080/oauth2/authorization/keycloak)
           # Decode the percent-encoded characters, so that the checks below do not depend on the encoding.
           location=$(printf '%b' "${location//%/\\x}")
           echo "Status: $status"
