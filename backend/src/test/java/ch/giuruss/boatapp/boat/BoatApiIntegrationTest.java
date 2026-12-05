@@ -4,6 +4,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -100,6 +101,26 @@ class BoatApiIntegrationTest {
 		mockMvc.perform(get(created.getResponse().getHeader(HttpHeaders.LOCATION)))
 				.andExpect(status().isOk())
 				.andExpect(content().json(created.getResponse().getContentAsString(), JsonCompareMode.STRICT));
+	}
+
+	@Test
+	void updatedBoatIsStoredWithItsCreationDateUnchanged() throws Exception {
+		Boat saved = boatRepository.save(
+				new Boat("Old name", "Old description", Instant.parse("2026-12-04T10:15:30.123456Z")));
+		String expected = """
+				{ "id": %d, "name": "New name", "description": "New description", "createdAt": "2026-12-04T10:15:30.123456Z" }
+				""".formatted(saved.getId());
+
+		mockMvc.perform(put("/api/boats/" + saved.getId()).contentType(MediaType.APPLICATION_JSON).content("""
+				{ "name": "New name", "description": "New description" }
+				"""))
+				.andExpect(status().isOk())
+				.andExpect(content().json(expected, JsonCompareMode.STRICT));
+
+		// Read back in a new request: the change was saved when the transaction committed.
+		mockMvc.perform(get("/api/boats/" + saved.getId()))
+				.andExpect(status().isOk())
+				.andExpect(content().json(expected, JsonCompareMode.STRICT));
 	}
 
 }

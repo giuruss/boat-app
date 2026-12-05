@@ -121,6 +121,28 @@ class BoatServiceTest {
 		assertThat(saved.getValue().getDescription()).isNull();
 	}
 
+	@Test
+	void updateReplacesNameAndDescriptionButKeepsIdAndCreationDate() {
+		Instant createdAt = Instant.parse("2026-12-04T10:15:30.123456Z");
+		Boat boat = withId(new Boat("Old name", "Old description", createdAt), 7L);
+		when(boatRepository.findById(7L)).thenReturn(Optional.of(boat));
+
+		BoatResponse updated = boatService.update(7L, new BoatRequest("  New name ", "   "));
+
+		assertThat(updated).isEqualTo(new BoatResponse(7L, "New name", null, createdAt));
+		assertThat(boat.getName()).isEqualTo("New name");
+		assertThat(boat.getDescription()).isNull();
+		assertThat(boat.getCreatedAt()).isEqualTo(createdAt);
+	}
+
+	@Test
+	void updateOfAnUnknownIdThrowsBoatNotFound() {
+		when(boatRepository.findById(42L)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> boatService.update(42L, new BoatRequest("New name", null)))
+				.isInstanceOf(BoatNotFoundException.class);
+	}
+
 	/** Plays the database's part: gives the saved boat its generated id. */
 	private static Boat withId(Boat boat, long id) {
 		ReflectionTestUtils.setField(boat, "id", id);

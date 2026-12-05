@@ -2,11 +2,13 @@ package ch.giuruss.boatapp.boat;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -183,6 +185,49 @@ class BoatControllerTest {
 						{ "name": " ", "description": "%s" }""".formatted("d".repeat(1001)), """
 						[ { "field": "description", "message": "Description must be at most 1000 characters." },
 						  { "field": "name", "message": "Name is required." } ]"""));
+	}
+
+	@Test
+	void updateReturnsTheUpdatedBoat() throws Exception {
+		when(boatService.update(eq(7L), any())).thenReturn(new BoatResponse(7L, "New name", null,
+				Instant.parse("2026-12-04T10:15:30.123456Z")));
+
+		mockMvc.perform(put("/api/boats/7").contentType(MediaType.APPLICATION_JSON).content("""
+				{ "name": "New name" }
+				"""))
+				.andExpect(status().isOk())
+				.andExpect(content().json("""
+						{ "id": 7, "name": "New name", "description": null, "createdAt": "2026-12-04T10:15:30.123456Z" }
+						""", JsonCompareMode.STRICT));
+		verify(boatService).update(7L, new BoatRequest("New name", null));
+	}
+
+	@Test
+	void updateOfAnUnknownIdIsA404ProblemDetail() throws Exception {
+		when(boatService.update(eq(42L), any())).thenThrow(new BoatNotFoundException(42L));
+
+		mockMvc.perform(put("/api/boats/42").contentType(MediaType.APPLICATION_JSON).content("""
+				{ "name": "New name" }
+				"""))
+				.andExpect(status().isNotFound())
+				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(content().json("""
+						{ "title": "Not Found", "status": 404, "detail": "Boat 42 does not exist." }
+						""", JsonCompareMode.STRICT));
+	}
+
+	// The validation rules are those of BoatRequest, tested in detail on POST: one case shows PUT applies them.
+	@Test
+	void updateWithAnInvalidBoatIsA400ProblemDetail() throws Exception {
+		mockMvc.perform(put("/api/boats/7").contentType(MediaType.APPLICATION_JSON).content("""
+				{ "name": " " }
+				"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().json("""
+						{ "title": "Bad Request", "status": 400, "detail": "Invalid request content.",
+						  "errors": [ { "field": "name", "message": "Name is required." } ] }
+						""", JsonCompareMode.STRICT));
+		verifyNoInteractions(boatService);
 	}
 
 	@Test

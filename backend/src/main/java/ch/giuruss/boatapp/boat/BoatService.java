@@ -54,6 +54,18 @@ class BoatService {
 	}
 
 	/**
+	 * Replaces the name and description of a boat from an already validated request. The id and the creation date
+	 * never change. The boat is managed by JPA inside the transaction, so the changes are saved when it commits.
+	 */
+	@Transactional
+	BoatResponse update(long id, BoatRequest request) {
+		Boat boat = boatRepository.findById(id).orElseThrow(() -> new BoatNotFoundException(id));
+		boat.setName(request.name().strip());
+		boat.setDescription(normalizeDescription(request.description()));
+		return BoatResponse.from(boat);
+	}
+
+	/**
 	 * Trims the description, and stores an empty or blank one as null: one single way to say a boat has none.
 	 */
 	private static String normalizeDescription(String description) {

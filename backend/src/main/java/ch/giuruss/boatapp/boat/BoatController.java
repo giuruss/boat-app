@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -56,6 +57,14 @@ class BoatController {
 		BoatResponse created = boatService.create(request);
 		URI location = UriComponentsBuilder.fromPath("/api/boats/{id}").buildAndExpand(created.id()).toUri();
 		return ResponseEntity.created(location).body(created);
+	}
+
+	/**
+	 * Replaces the whole boat (name and description) and returns it.
+	 */
+	@PutMapping("/{id}")
+	BoatResponse update(@PathVariable long id, @Valid @RequestBody BoatRequest request) {
+		return boatService.update(id, request);
 	}
 
 }
