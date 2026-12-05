@@ -60,6 +60,8 @@ cd backend
 - [0006. Account deactivation with back-channel logout](docs/decisions/0006-account-deactivation-back-channel-logout.md)
 - [0007. Boat API contract](docs/decisions/0007-boat-api-contract.md)
 - [0008. Boat API implementation choices](docs/decisions/0008-boat-api-implementation-choices.md)
+- [0009. Keycloak setup: realm import, demo mode, two test users, no roles](docs/decisions/0009-keycloak-setup.md)
+- [0010. nginx as the reverse proxy](docs/decisions/0010-nginx-reverse-proxy.md)
 
 ## AI usage
 
