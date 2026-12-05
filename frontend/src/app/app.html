@@ -1,0 +1,22 @@
+<main>
+  <h1>Boat App</h1>
+
+  @if (loading()) {
+    <p>Loading…</p>
+  } @else if (count() !== null) {
+    <p class="count">Boats in the fleet: {{ count() }}</p>
+  }
+
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+
+  <div class="actions">
+    <button type="button" (click)="addTestBoat()" [disabled]="loading() || busy()">
+      Add a test boat
+    </button>
+    <button type="button" (click)="logout()" [disabled]="busy()">Log out</button>
+  </div>
+</main>
+
+<router-outlet />

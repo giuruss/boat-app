@@ -6,6 +6,7 @@ A small full-stack web application in which authenticated users manage a fleet o
 
 - To run the application: Docker with Docker Compose.
 - To run the tests outside Docker: JDK 25 and a running Docker (the integration tests start PostgreSQL with Testcontainers). No Maven installation is needed: the project uses the Maven wrapper.
+- To work on the frontend or run its tests: Node 24.
 
 ## Build and run
 
@@ -38,6 +39,20 @@ To stop the application:
 docker compose down
 ```
 
+### Frontend development
+
+With the stack running, start Angular's development server, which reloads the page on every change:
+
+```sh
+cd frontend
+npm ci
+npm start
+```
+
+Then open http://localhost:4200. The development server forwards the API, login and logout paths to the backend on http://localhost:8080 ([frontend/proxy.conf.json](frontend/proxy.conf.json)), so the browser sees the app and the API on one origin. For this, the realm file also accepts http://localhost:4200 as a development address for the login callback and the return after logout.
+
+To run the frontend tests: `npm test -- --watch=false` in `frontend/`.
+
 The database data is kept in a Docker volume between runs. To stop the application and delete the data:
 
 ```sh
@@ -53,7 +68,7 @@ cd backend
 
 ## Continuous integration
 
-GitHub Actions runs the backend tests, builds the Docker images, then starts the stack with Docker Compose and runs a smoke test against the real images. The smoke test checks that the API refuses a request without a session (401, in Problem Details), and that the login address redirects to Keycloak's login page with the expected redirect URI.
+GitHub Actions runs the backend and frontend tests, builds the Docker images, then starts the stack with Docker Compose and runs a smoke test against the real images. The smoke test checks that the API refuses a request without a session (401, in Problem Details), and that the login address redirects to Keycloak's login page with the expected redirect URI.
 
 It does not log in: a scripted login would have to fill in Keycloak's login form, so it would depend on the HTML of that page and break whenever Keycloak changes it. The login is checked by hand in the browser instead: open the login address, log in as a test user, and check that the API answers. A scripted login in the CI is a possible improvement.
 
