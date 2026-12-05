@@ -1,14 +1,20 @@
 package ch.giuruss.boatapp.security;
 
+import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInitiatedLogoutSuccessHandler;
@@ -20,9 +26,14 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.access.RequestMatcherDelegatingAccessDeniedHandler;
+import org.springframework.security.web.authentication.logout.DelegatingLogoutSuccessHandler;
+import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.servlet.HandlerExceptionResolver;
+
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * All the security configuration (decision records 0005 and 0006): login through Keycloak with the backend as a
@@ -32,6 +43,9 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 public class SecurityConfiguration {
 
 	private static final String REGISTRATION_ID = "keycloak";
+
+	/** Where Keycloak sends the browser back after logout: the application's home page. */
+	private static final String POST_LOGOUT_REDIRECT_URI = "{baseUrl}/";
 
 	/**
 	 * Every request needs a session. Without one, the API answers 401, so that Angular can send the browser to the
@@ -44,7 +58,7 @@ public class SecurityConfiguration {
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http,
 			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver,
-			ClientRegistrationRepository clientRegistrationRepository) {
+			ClientRegistrationRepository clientRegistrationRepository, JsonMapper jsonMapper) {
 		RequestMatcher api = PathPatternRequestMatcher.withDefaults().matcher("/api/**");
 		AuthenticationEntryPoint apiEntryPoint = (request, response, exception) -> exceptionResolver
 			.resolveException(request, response, null, exception);
@@ -56,9 +70,21 @@ public class SecurityConfiguration {
 		// Logout (POST /logout, with the CSRF token) ends the session here, then sends the browser to Keycloak's
 		// logout endpoint, which ends the Keycloak session too and sends the browser back to the application.
 		// Keycloak accepts only the return addresses listed in the realm file.
-		OidcClientInitiatedLogoutSuccessHandler keycloakLogout = new OidcClientInitiatedLogoutSuccessHandler(
+		// A browser form, such as Spring's logout confirmation page, gets a redirection to Keycloak. Angular asks for
+		// JSON: a request from JavaScript cannot take the browser to Keycloak by following a redirection, so it
+		// gets Keycloak's logout address and sends the browser there itself.
+		OidcClientInitiatedLogoutSuccessHandler redirectToKeycloak = new OidcClientInitiatedLogoutSuccessHandler(
 				clientRegistrationRepository);
-		keycloakLogout.setPostLogoutRedirectUri("{baseUrl}/");
+		redirectToKeycloak.setPostLogoutRedirectUri(POST_LOGOUT_REDIRECT_URI);
+		OidcClientInitiatedLogoutSuccessHandler keycloakAddressInJson = new KeycloakLogoutAddressInJson(
+				clientRegistrationRepository, jsonMapper);
+		keycloakAddressInJson.setPostLogoutRedirectUri(POST_LOGOUT_REDIRECT_URI);
+		MediaTypeRequestMatcher asksForJson = new MediaTypeRequestMatcher(MediaType.APPLICATION_JSON);
+		asksForJson.setIgnoredMediaTypes(Set.of(MediaType.ALL));
+		LinkedHashMap<RequestMatcher, LogoutSuccessHandler> logoutSuccessHandlers = new LinkedHashMap<>();
+		logoutSuccessHandlers.put(asksForJson, keycloakAddressInJson);
+		DelegatingLogoutSuccessHandler keycloakLogout = new DelegatingLogoutSuccessHandler(logoutSuccessHandlers);
+		keycloakLogout.setDefaultLogoutSuccessHandler(redirectToKeycloak);
 
 		http.authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
 			.oauth2Login(Customizer.withDefaults())
@@ -113,6 +139,30 @@ public class SecurityConfiguration {
 			.userNameAttributeName("preferred_username")
 			.build();
 		return new InMemoryClientRegistrationRepository(keycloak);
+	}
+
+	/**
+	 * Logout for Angular: the same Keycloak logout address as the redirection, sent as {@code { "logoutUrl": "…" }}
+	 * with 200 OK.
+	 */
+	private static final class KeycloakLogoutAddressInJson extends OidcClientInitiatedLogoutSuccessHandler {
+
+		private final JsonMapper jsonMapper;
+
+		KeycloakLogoutAddressInJson(ClientRegistrationRepository clientRegistrationRepository, JsonMapper jsonMapper) {
+			super(clientRegistrationRepository);
+			this.jsonMapper = jsonMapper;
+		}
+
+		@Override
+		public void onLogoutSuccess(HttpServletRequest request, HttpServletResponse response,
+				Authentication authentication) throws IOException {
+			String logoutUrl = determineTargetUrl(request, response, authentication);
+			response.setStatus(HttpServletResponse.SC_OK);
+			response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+			this.jsonMapper.writeValue(response.getOutputStream(), Map.of("logoutUrl", logoutUrl));
+		}
+
 	}
 
 }

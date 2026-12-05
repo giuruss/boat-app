@@ -13,6 +13,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.nio.charset.StandardCharsets;
 
+import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -21,6 +24,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.OidcLoginRequestPostProcessor;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.annotation.DirtiesContext.MethodMode;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -128,25 +132,61 @@ class BoatApiSecurityTest {
 	}
 
 	@Test
-	void logoutEndsTheSessionThenRedirectsToKeycloakLogout() throws Exception {
+	void logoutFromABrowserFormEndsTheSessionThenRedirectsToKeycloakLogout() throws Exception {
 		MockHttpSession session = new MockHttpSession();
 
+		// As Spring's logout confirmation page sends it.
 		String location = mockMvc.perform(post("/logout").session(session).with(csrf())
-				.with(oidcLogin().clientRegistration(clientRegistrationRepository.findByRegistrationId("keycloak"))
-					.idToken(token -> token.tokenValue("the-id-token"))))
+				.accept(MediaType.TEXT_HTML)
+				.with(oidcLoginWithIdToken()))
 				.andExpect(status().isFound())
 				.andReturn()
 				.getResponse()
 				.getHeader(HttpHeaders.LOCATION);
 
 		assertThat(session.isInvalid()).isTrue();
-		UriComponents redirect = UriComponentsBuilder.fromUriString(location).build();
-		// The browser follows this address: Keycloak's public address, not the internal one.
-		assertThat(redirect.getScheme() + "://" + redirect.getHost() + redirect.getPath())
-				.isEqualTo("http://public.keycloak.test/realms/boat-app/protocol/openid-connect/logout");
-		MultiValueMap<String, String> query = redirect.getQueryParams();
-		assertThat(decoded(query.getFirst("id_token_hint"))).isEqualTo("the-id-token");
-		assertThat(decoded(query.getFirst("post_logout_redirect_uri"))).isEqualTo("http://localhost/");
+		assertIsKeycloakLogoutAddress(location);
+	}
+
+	// A fresh context, with the real CSRF token repository (see csrfTokenCookieIsReadableByAngular).
+	@Test
+	@DirtiesContext(methodMode = MethodMode.BEFORE_METHOD)
+	void logoutFromAngularEndsTheSessionThenAnswersKeycloakLogoutAddress() throws Exception {
+		MockHttpSession session = new MockHttpSession();
+
+		// As Angular's HttpClient sends it: the raw value of the XSRF-TOKEN cookie, copied into the X-XSRF-TOKEN
+		// header, and its default Accept header. A request from JavaScript cannot follow a redirection to Keycloak
+		// with the browser, so Angular gets the address and sends the browser there itself.
+		String body = mockMvc.perform(post("/logout").session(session)
+				.cookie(new Cookie("XSRF-TOKEN", "the-csrf-token"))
+				.header("X-XSRF-TOKEN", "the-csrf-token")
+				.header(HttpHeaders.ACCEPT, "application/json, text/plain, */*")
+				.with(oidcLoginWithIdToken()))
+				.andExpect(status().isOk())
+				.andExpect(content().contentType(MediaType.APPLICATION_JSON))
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+
+		assertThat(session.isInvalid()).isTrue();
+		assertIsKeycloakLogoutAddress(JsonPath.read(body, "$.logoutUrl"));
+	}
+
+	// Why Angular does not log out with a plain form: in a form field, Spring expects a masked CSRF token, which
+	// Angular never has; it accepts the raw cookie value only in the header.
+	@Test
+	@DirtiesContext(methodMode = MethodMode.BEFORE_METHOD)
+	void logoutFormWithTheRawCookieValueIsRefused() throws Exception {
+		MockHttpSession session = new MockHttpSession();
+
+		mockMvc.perform(post("/logout").session(session)
+				.cookie(new Cookie("XSRF-TOKEN", "the-csrf-token"))
+				.param("_csrf", "the-csrf-token")
+				.accept(MediaType.TEXT_HTML)
+				.with(oidcLogin()))
+				.andExpect(status().isForbidden());
+
+		assertThat(session.isInvalid()).isFalse();
 	}
 
 	@Test
@@ -158,6 +198,21 @@ class BoatApiSecurityTest {
 				.andExpect(status().isForbidden());
 
 		assertThat(session.isInvalid()).isFalse();
+	}
+
+	private OidcLoginRequestPostProcessor oidcLoginWithIdToken() {
+		return oidcLogin().clientRegistration(clientRegistrationRepository.findByRegistrationId("keycloak"))
+			.idToken(token -> token.tokenValue("the-id-token"));
+	}
+
+	private static void assertIsKeycloakLogoutAddress(String address) {
+		UriComponents logout = UriComponentsBuilder.fromUriString(address).build();
+		// The browser follows this address: Keycloak's public address, not the internal one.
+		assertThat(logout.getScheme() + "://" + logout.getHost() + logout.getPath())
+				.isEqualTo("http://public.keycloak.test/realms/boat-app/protocol/openid-connect/logout");
+		MultiValueMap<String, String> query = logout.getQueryParams();
+		assertThat(decoded(query.getFirst("id_token_hint"))).isEqualTo("the-id-token");
+		assertThat(decoded(query.getFirst("post_logout_redirect_uri"))).isEqualTo("http://localhost/");
 	}
 
 	private static String decoded(String queryParameter) {
