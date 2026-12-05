@@ -4,8 +4,8 @@ How AI tools were used in this project, how their output was validated, and what
 
 ## Tools
 
-- **Claude (claude.ai):** used to discuss the design options and their trade-offs before any code: architecture, database, frontend framework, authentication, reverse proxy and account deactivation. I use it as a discussion partner: it lays out the options and their trade-offs, I make the decision. It then helps me write the prompts for Claude Code, and I review each prompt before sending it. Also used to review each text Claude Code produced. I challenged its arguments: for example, I rejected "already known" as a sufficient reason to pick MariaDB, and questioned the mock OAuth server before choosing Keycloak. I cross-checked some points with a second assistant, ChatGPT, which confirmed them. My own experience also weighed in (MariaDB and Testcontainers on a previous Spring project, Oracle in an enterprise setting).
-- **Claude Code** (in the terminal; every change is reviewed before it is committed): drafts the decision records, the README and most of the code, from a local context file (`CLAUDE.md`) that records my decisions and working rules. That file is excluded from the repository. Some configuration files, such as `docker-compose.yml`, were drafted with Claude in the chat instead, and reviewed line by line.
+- **Claude (claude.ai):** used to discuss the design options and their trade-offs before any code: architecture, database, frontend framework, authentication, reverse proxy and account deactivation. I use it as a discussion partner: it lays out the options and their trade-offs, I make the decision. It then drafts many of the prompts I send to Claude Code, and I review each prompt before sending it. Also used as a second reviewer, beside Claude Code: it reviewed each text, plan, diff and permission prompt from Claude Code with me, and explained the concepts; I made the decisions. I challenged its arguments: for example, I rejected "already known" as a sufficient reason to pick MariaDB, and questioned the mock OAuth server before choosing Keycloak. I cross-checked some points with a second assistant, ChatGPT, which confirmed them. My own experience also weighed in (MariaDB and Testcontainers on a previous Spring project, Oracle in an enterprise setting).
+- **Claude Code** (in the terminal; every change is reviewed before it is committed): drafts the decision records, the README and most of the code, from a local context file (`CLAUDE.md`) that records my decisions and working rules. That file is excluded from the repository. Claude Code also generates the Angular app: my experience is mainly in Java and Spring, and I had never written Angular. I validate the Angular app by testing it in the browser, use case by use case. Its permissions: only a fixed list of commands runs without asking: `git status`, `git diff` and `git log`; `ls`, `cat` and `grep`; `./mvnw verify`; and six Docker Compose commands: `build`, `up -d`, `up --build -d`, `down`, `ps` and `logs`. Everything else asks me first, including file edits, every other Git or Docker Compose command (such as `restart`, `start` or `run`), `curl` and any other network access, because of the risk of prompt injection; `docker compose down -v`, which deletes the data, is never allowed. The allow list is in a local settings file, kept out of Git. Some configuration files, such as `docker-compose.yml`, were drafted with Claude in the chat instead, and reviewed line by line.
 
 The decision records and the reasoning in the README were drafted by Claude Code from decisions I made in discussions with Claude.
 
@@ -22,17 +22,7 @@ Reviewing the draft of decision record 0001 (answering the points Claude Code ra
 Then stop so I can review.
 ```
 
-Asking for the backend project, with a breakdown first:
-
-```text
-Committed and pushed: step 1 (repository setup) is done.
-
-Next: create the backend project, with Docker Compose and PostgreSQL from the start, as described in CLAUDE.md. Use Spring Initializr from the terminal (do not write the pom.xml by hand), in the backend/ folder, with only the dependencies listed in CLAUDE.md.
-
-First propose a breakdown into small commits, and wait for my approval before creating anything.
-```
-
-Approving that breakdown (answering the questions Claude Code raised):
+Approving the breakdown of the backend project setup (answering the questions Claude Code raised):
 
 ```text
 Breakdown approved, with these answers:
@@ -48,17 +38,22 @@ Breakdown approved, with these answers:
 Record these answers in CLAUDE.md. Then start with commit 1 only, and stop so I can review.
 ```
 
-Asking for the GitHub Actions workflow:
+Asking for a plan before any file is written (the first endpoint, step 2):
 
 ```text
-Commit 4 is done and pushed.
+[PLACEHOLDER: copy verbatim from the session history the prompt that starts "Commit 2 is done and pushed (e998147). Go on with commit 3…"]
+```
 
-Now do commit 5 only: a GitHub Actions workflow in .github/workflows/ci.yml.
-- Runs on every push and pull request to main, on ubuntu-latest.
-- Sets up JDK 25 (Temurin) with the Maven cache.
-- Runs ./mvnw --batch-mode verify in backend/ (the runner provides Docker, so Testcontainers works).
-- Then runs docker compose build from the repository root, to check that the images build.
-Use the current major versions of the official actions. Nothing else: no badge, no README change. Then stop so I can review.
+Diagnosing an error on Keycloak's account page (step 3):
+
+```text
+[PLACEHOLDER: copy verbatim from the session history the prompt that starts "In a private window, http://localhost:8180/realms/boat-app/account shows…"]
+```
+
+Refusing an inspection of the Spring Boot jars, and asking for a test that can prove the setting (step 3):
+
+```text
+[PLACEHOLDER: copy verbatim from the session history the message of commit 6 of step 3 that refuses the inspection of the Spring Boot jars]
 ```
 
 ## How AI output was validated
@@ -75,9 +70,27 @@ Use the current major versions of the official actions. Nothing else: no badge, 
 - I asked for `permissions: contents: read` in the CI workflow, so its token can only read the repository.
 - I checked that `mvnw` is stored as executable in Git, so the CI can run it.
 - I make small, obvious changes by hand, for example pinning the Testcontainers image to `postgres:18`.
+- For the authentication step, Claude Code proposed a plan with options and recommendations, and I decided each point. For example, I moved back-channel logout after the frontend, against the proposed order, and I chose nginx over the recommended Caddy.
+- Tests must really prove something:
+  - An integration test compared the list of boats with `JsonCompareMode.LENIENT`, which ignores array order, so it would have passed with a wrong order: I asked for an explicit order check.
+  - A test for the forwarded headers was first written in the `@WebMvcTest` slice, which does not load the filter that reads them, so it could never have proved the setting. I refused an inspection of the Spring Boot jars and had the test moved to a `@SpringBootTest`, then checked that it passes with the setting and fails without it.
+  - I refused loosening an assertion to `is3xxRedirection()`, which accepts any redirection, and had the exact status asserted (`isSeeOther()`) once a failed run showed 303.
+  - The logout for the Angular app was written test first: before the backend changed, one test showed that a form with the raw CSRF cookie value is refused (403), and the new logout test failed (302 instead of 200).
+  - Swagger UI's CSRF test was run before the setting existed, to see it fail, then with the setting, to see it pass.
+- Diagnosis on evidence:
+  - A filter was added to send the CSRF cookie, on a wrong diagnosis (the real cause of the missing cookie was test order). It was removed after an experiment showed that Spring's CSRF setup for single-page applications (`csrf().spa()`) already sends it.
+  - Failing tests were corrected only on evidence, never weakened: one assumed an absolute `Location` header instead of a relative one, another a behaviour Spring does not have (it redirects only requests that ask for a page, so the test now sends `Accept: text/html`, with the same expected redirection).
+  - The first CI run of the new smoke test failed. The cause (`read` returns 1 without a final newline, under `bash -e`) was reproduced before the fix, and the fixed step was run locally before pushing.
+  - While diagnosing Keycloak's own account page, which the Boat App does not use, I refused the search for and installation of a headless browser, read the browser console myself (two 401 on Keycloak's account API), then stopped the investigation and checked the real login flow instead: the authorization address of the application's client returned a code and the expected issuer.
+  - While planning the Angular page, Claude Code found that the planned logout form could not work with `csrf().spa()` (in a form field, Spring expects a masked CSRF token, which Angular never has). Of the two options it presented, I chose a JSON answer for Angular, built as its own backend commit before the Angular one. I then had the claim that Angular never sees a token nuanced, since the ID token travels through the browser at logout: see [decision record 0011](docs/decisions/0011-logout-from-the-angular-app.md).
+- Control over what Claude Code runs:
+  - I refused an in-place edit of the test files with `perl` from the shell, and asked for every change through the file edit tool, so that I see each diff before it is applied.
+  - When Claude Code kept inspecting library sources (six commands in a row), I stopped it and asked it to write the code and let the tests decide.
+  - I refused a command that touched the Git index (`git add -N`, then `git reset`, only to list the new files), and asked for read-only Git commands instead.
+- Reading the diffs: I refused an `application.yml` edit that inserted `server:` in the middle of `spring:`. It would silently have moved `spring.jpa.open-in-view` under `server:`: the YAML was valid, and Spring would have started without any error, ignoring the setting.
 
 ## What was not delegated, and why
 
 - **The decisions themselves and their reasons:** they shape the whole project, and I am accountable for them.
 - **The development order.**
-- **The commits:** I review every diff and commit myself. That is also why commit messages carry no `Co-Authored-By` line.
+- **The commits:** I review every diff, stage the files (`git add`) and commit myself. That is also why commit messages carry no `Co-Authored-By` line.

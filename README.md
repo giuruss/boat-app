@@ -2,6 +2,8 @@
 
 A small full-stack web application in which authenticated users manage a fleet of boats. After logging in, users see a paginated list of boats, open a boat's detail view, and create, update or delete boats.
 
+Current state: the backend API and the login are complete, while the Angular app is still a minimal page (the number of boats, a button that adds a test boat, and logout); the real frontend comes next.
+
 ## Prerequisites
 
 - To run the application: Docker with Docker Compose.
@@ -41,6 +43,12 @@ To stop the application:
 docker compose down
 ```
 
+The database data is kept in a Docker volume between runs. To stop the application and delete the data:
+
+```sh
+docker compose down -v
+```
+
 ### Frontend development
 
 With the stack running, start Angular's development server, which reloads the page on every change:
@@ -55,18 +63,14 @@ Then open http://localhost:4200. The development server forwards the API, login 
 
 To run the frontend tests: `npm test -- --watch=false` in `frontend/`.
 
-The database data is kept in a Docker volume between runs. To stop the application and delete the data:
-
-```sh
-docker compose down -v
-```
-
 ## Running the tests
 
 ```sh
 cd backend
 ./mvnw verify
 ```
+
+The tests use dummy Keycloak settings and never contact Keycloak. Running the backend itself outside Docker, for example from the IDE, needs the environment variables `KEYCLOAK_PUBLIC_URL`, `KEYCLOAK_INTERNAL_URL` and `KEYCLOAK_CLIENT_SECRET` (their values are in `docker-compose.yml`): they have no default, so the backend refuses to start without them, and a development value can never reach production by accident.
 
 ## Continuous integration
 
@@ -84,9 +88,9 @@ It does not log in: a scripted login would have to fill in Keycloak's login form
 - **Frontend:** Angular, which provides routing, forms with validation, and an HTTP client that adds the CSRF header automatically. Its classes, services and dependency injection resemble Spring Boot.
 - **API:** REST endpoints under `/api/boats`, paginated by page number with a fixed order (newest first), and errors in the standard Problem Details format (RFC 9457), with the invalid fields listed.
 - **Authentication:** OAuth 2.0 with OpenID Connect, with Keycloak as the authorization server. Users log in on Keycloak's own login page (Authorization Code flow).
-- **Backend for Frontend:** the backend keeps the tokens in a server-side session; the browser holds only an HttpOnly session cookie, so no script in the page can steal a token. Spring's CSRF protection covers the cookie.
-- **Reverse proxy:** nginx, in its own container, serves the compiled Angular app and forwards API and login requests to the backend, so both share one origin. It runs as a normal user rather than root. The backend builds its login addresses from the `X-Forwarded-*` headers that nginx sets, and is reachable only through the proxy: only the proxy and Keycloak are published on the host.
-- **Account deactivation:** OpenID Connect Back-Channel Logout. When an administrator ends a user's session in Keycloak, Keycloak notifies the backend, which destroys the matching session immediately.
+- **Backend for Frontend:** the backend keeps the tokens in a server-side session; the browser holds only an HttpOnly session cookie, so no script in the page can steal an access or refresh token. Only the ID token passes through the browser, at logout, where it gives no access to the API ([0011](docs/decisions/0011-logout-from-the-angular-app.md)). Spring's CSRF protection covers the cookie.
+- **Reverse proxy:** nginx, in its own container, serves the compiled Angular app and forwards API, login, logout and Swagger UI requests to the backend, so both share one origin. It runs as a normal user rather than root. The backend builds its login addresses from the `X-Forwarded-*` headers that nginx sets, and is reachable only through the proxy: only the proxy and Keycloak are published on the host.
+- **Account deactivation: not built yet.** The chosen design is OpenID Connect Back-Channel Logout ([0006](docs/decisions/0006-account-deactivation-back-channel-logout.md)): when an administrator ends a user's session in Keycloak, Keycloak notifies the backend, which destroys the matching session immediately. It comes after the real frontend: the screens are required, while immediate deactivation is a requirement added on top of them for this project. Until then, a disabled user cannot log in again, but a session already open in the Boat App stays valid until 30 minutes of inactivity or a backend restart.
 
 ## Decision records
 
@@ -100,6 +104,7 @@ It does not log in: a scripted login would have to fill in Keycloak's login form
 - [0008. Boat API implementation choices](docs/decisions/0008-boat-api-implementation-choices.md)
 - [0009. Keycloak setup: realm import, demo mode, two test users, no roles](docs/decisions/0009-keycloak-setup.md)
 - [0010. nginx as the reverse proxy](docs/decisions/0010-nginx-reverse-proxy.md)
+- [0011. Logout from the Angular app, and the ID token at logout](docs/decisions/0011-logout-from-the-angular-app.md)
 
 ## AI usage
 
