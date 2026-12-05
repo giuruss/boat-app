@@ -3,6 +3,7 @@ package ch.giuruss.boatapp.boat;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -28,6 +29,11 @@ class BoatController {
 			schema = @Schema(type = "integer", defaultValue = "10", minimum = "1", maximum = "100"))
 	Page<BoatResponse> list(@Parameter(hidden = true) Pageable pageable) {
 		return boatService.list(pageable);
+	}
+
+	@GetMapping("/{id}")
+	BoatResponse get(@PathVariable long id) {
+		return boatService.get(id);
 	}
 
 }

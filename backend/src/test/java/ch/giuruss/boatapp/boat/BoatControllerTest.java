@@ -3,6 +3,7 @@ package ch.giuruss.boatapp.boat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -21,12 +22,14 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * The HTTP contract of GET /api/boats: status, JSON shape, and how page parameters reach the service.
+ * The HTTP contract of /api/boats: status codes, JSON shape, Problem Details, and how page parameters reach the
+ * service.
  */
 @WebMvcTest(BoatController.class)
 class BoatControllerTest {
@@ -72,6 +75,42 @@ class BoatControllerTest {
 		verify(boatService).list(pageable.capture());
 		assertThat(pageable.getValue().getPageNumber()).isEqualTo(expectedPage);
 		assertThat(pageable.getValue().getPageSize()).isEqualTo(expectedSize);
+	}
+
+	@Test
+	void getReturnsTheBoat() throws Exception {
+		BoatResponse boat = new BoatResponse(7L, "Sea Breeze", "A small sailing boat",
+				Instant.parse("2026-12-04T10:15:30.123456Z"));
+		when(boatService.get(7L)).thenReturn(boat);
+
+		mockMvc.perform(get("/api/boats/7"))
+				.andExpect(status().isOk())
+				.andExpect(content().json("""
+						{ "id": 7, "name": "Sea Breeze", "description": "A small sailing boat", "createdAt": "2026-12-04T10:15:30.123456Z" }
+						""", JsonCompareMode.STRICT));
+	}
+
+	@Test
+	void getOfAnUnknownIdIsA404ProblemDetail() throws Exception {
+		when(boatService.get(42L)).thenThrow(new BoatNotFoundException(42L));
+
+		mockMvc.perform(get("/api/boats/42"))
+				.andExpect(status().isNotFound())
+				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(content().json("""
+						{ "title": "Not Found", "status": 404, "detail": "Boat 42 does not exist." }
+						""", JsonCompareMode.STRICT));
+	}
+
+	@Test
+	void getWithANonNumericIdIsA400ProblemDetail() throws Exception {
+		mockMvc.perform(get("/api/boats/abc"))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(content().json("""
+						{ "title": "Bad Request", "status": 400, "detail": "Failed to convert 'id' with value: 'abc'" }
+						""", JsonCompareMode.STRICT));
+		verifyNoInteractions(boatService);
 	}
 
 }

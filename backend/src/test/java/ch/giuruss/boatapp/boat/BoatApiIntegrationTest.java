@@ -69,4 +69,16 @@ class BoatApiIntegrationTest {
 						""", JsonCompareMode.STRICT));
 	}
 
+	@Test
+	void getReturnsTheStoredBoat() throws Exception {
+		Boat saved = boatRepository.save(
+				new Boat("Sea Breeze", "A small sailing boat", Instant.parse("2026-12-04T10:15:30.123456Z")));
+
+		mockMvc.perform(get("/api/boats/" + saved.getId()))
+				.andExpect(status().isOk())
+				.andExpect(content().json("""
+						{ "id": %d, "name": "Sea Breeze", "description": "A small sailing boat", "createdAt": "2026-12-04T10:15:30.123456Z" }
+						""".formatted(saved.getId()), JsonCompareMode.STRICT));
+	}
+
 }

@@ -30,4 +30,9 @@ class BoatService {
 		return boatRepository.findAll(request).map(BoatResponse::from);
 	}
 
+	@Transactional(readOnly = true)
+	BoatResponse get(long id) {
+		return boatRepository.findById(id).map(BoatResponse::from).orElseThrow(() -> new BoatNotFoundException(id));
+	}
+
 }
