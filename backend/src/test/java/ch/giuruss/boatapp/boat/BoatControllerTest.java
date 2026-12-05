@@ -6,15 +6,20 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -22,6 +27,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.json.JsonCompareMode;
@@ -109,6 +115,83 @@ class BoatControllerTest {
 				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
 				.andExpect(content().json("""
 						{ "title": "Bad Request", "status": 400, "detail": "Failed to convert 'id' with value: 'abc'" }
+						""", JsonCompareMode.STRICT));
+		verifyNoInteractions(boatService);
+	}
+
+	@Test
+	void createAnswers201WithTheLocationAndTheBoat() throws Exception {
+		when(boatService.create(any())).thenReturn(new BoatResponse(7L, "Sea Breeze", "A small sailing boat",
+				Instant.parse("2026-12-05T09:30:15.123456Z")));
+
+		// id, createdAt and unknown fields are not part of BoatRequest: they are ignored.
+		mockMvc.perform(post("/api/boats").contentType(MediaType.APPLICATION_JSON).content("""
+				{ "id": 99, "name": "Sea Breeze", "description": "A small sailing boat",
+				  "createdAt": "2000-01-01T00:00:00Z", "unknown": true }
+				"""))
+				.andExpect(status().isCreated())
+				.andExpect(header().string(HttpHeaders.LOCATION, "/api/boats/7"))
+				.andExpect(content().json("""
+						{ "id": 7, "name": "Sea Breeze", "description": "A small sailing boat", "createdAt": "2026-12-05T09:30:15.123456Z" }
+						""", JsonCompareMode.STRICT));
+		verify(boatService).create(new BoatRequest("Sea Breeze", "A small sailing boat"));
+	}
+
+	@Test
+	void createAcceptsANameAndADescriptionAtTheirMaximumLength() throws Exception {
+		String name = "n".repeat(100);
+		String description = "d".repeat(1000);
+		when(boatService.create(any())).thenReturn(new BoatResponse(7L, name, description, Instant.now()));
+
+		mockMvc.perform(post("/api/boats").contentType(MediaType.APPLICATION_JSON).content("""
+				{ "name": "%s", "description": "%s" }
+				""".formatted(name, description)))
+				.andExpect(status().isCreated());
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@MethodSource("invalidBoats")
+	void createWithAnInvalidBoatIsA400ProblemDetailListingEachInvalidField(String requestBody, String expectedErrors)
+			throws Exception {
+		mockMvc.perform(post("/api/boats").contentType(MediaType.APPLICATION_JSON).content(requestBody))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(content().json("""
+						{ "title": "Bad Request", "status": 400, "detail": "Invalid request content.", "errors": %s }
+						""".formatted(expectedErrors), JsonCompareMode.STRICT));
+		verifyNoInteractions(boatService);
+	}
+
+	static Stream<Arguments> invalidBoats() {
+		String nameRequired = """
+				[ { "field": "name", "message": "Name is required." } ]""";
+		return Stream.of(
+				Arguments.of("{ }", nameRequired),
+				Arguments.of("""
+						{ "name": null }""", nameRequired),
+				Arguments.of("""
+						{ "name": "" }""", nameRequired),
+				Arguments.of("""
+						{ "name": "   " }""", nameRequired),
+				Arguments.of("""
+						{ "name": "%s" }""".formatted("n".repeat(101)), """
+						[ { "field": "name", "message": "Name must be at most 100 characters." } ]"""),
+				Arguments.of("""
+						{ "name": "Sea Breeze", "description": "%s" }""".formatted("d".repeat(1001)), """
+						[ { "field": "description", "message": "Description must be at most 1000 characters." } ]"""),
+				Arguments.of("""
+						{ "name": " ", "description": "%s" }""".formatted("d".repeat(1001)), """
+						[ { "field": "description", "message": "Description must be at most 1000 characters." },
+						  { "field": "name", "message": "Name is required." } ]"""));
+	}
+
+	@Test
+	void createWithMalformedJsonIsA400ProblemDetail() throws Exception {
+		mockMvc.perform(post("/api/boats").contentType(MediaType.APPLICATION_JSON).content("{ \"name\": "))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(content().json("""
+						{ "title": "Bad Request", "status": 400, "detail": "Failed to read request" }
 						""", JsonCompareMode.STRICT));
 		verifyNoInteractions(boatService);
 	}

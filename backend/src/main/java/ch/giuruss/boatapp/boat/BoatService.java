@@ -1,5 +1,9 @@
 package ch.giuruss.boatapp.boat;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -17,8 +21,11 @@ class BoatService {
 
 	private final BoatRepository boatRepository;
 
-	BoatService(BoatRepository boatRepository) {
+	private final Clock clock;
+
+	BoatService(BoatRepository boatRepository, Clock clock) {
 		this.boatRepository = boatRepository;
+		this.clock = clock;
 	}
 
 	/**
@@ -33,6 +40,24 @@ class BoatService {
 	@Transactional(readOnly = true)
 	BoatResponse get(long id) {
 		return boatRepository.findById(id).map(BoatResponse::from).orElseThrow(() -> new BoatNotFoundException(id));
+	}
+
+	/**
+	 * Creates a boat from an already validated request. The server sets the creation date.
+	 */
+	@Transactional
+	BoatResponse create(BoatRequest request) {
+		// PostgreSQL stores microseconds: truncating here makes the date returned at creation equal the date read back.
+		Instant createdAt = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
+		Boat boat = new Boat(request.name().strip(), normalizeDescription(request.description()), createdAt);
+		return BoatResponse.from(boatRepository.save(boat));
+	}
+
+	/**
+	 * Trims the description, and stores an empty or blank one as null: one single way to say a boat has none.
+	 */
+	private static String normalizeDescription(String description) {
+		return description == null || description.isBlank() ? null : description.strip();
 	}
 
 }

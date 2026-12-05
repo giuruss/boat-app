@@ -1,11 +1,21 @@
 package ch.giuruss.boatapp.boat;
 
+import java.net.URI;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import jakarta.validation.Valid;
 
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
@@ -34,6 +44,18 @@ class BoatController {
 	@GetMapping("/{id}")
 	BoatResponse get(@PathVariable long id) {
 		return boatService.get(id);
+	}
+
+	/**
+	 * Answers 201 Created, with the new boat's address in the Location header. The address is relative
+	 * (/api/boats/{id}), so it stays right behind the reverse proxy.
+	 */
+	@PostMapping
+	@ResponseStatus(HttpStatus.CREATED) // For the OpenAPI documentation; the ResponseEntity sets the same status.
+	ResponseEntity<BoatResponse> create(@Valid @RequestBody BoatRequest request) {
+		BoatResponse created = boatService.create(request);
+		URI location = UriComponentsBuilder.fromPath("/api/boats/{id}").buildAndExpand(created.id()).toUri();
+		return ResponseEntity.created(location).body(created);
 	}
 
 }
