@@ -15,7 +15,9 @@ From the repository root:
 docker compose up --build
 ```
 
-This builds the backend image and starts PostgreSQL, the backend and Keycloak. Until the reverse proxy is added, the backend is temporarily published on http://localhost:8080, and the API can be tried in Swagger UI at http://localhost:8080/swagger-ui.html.
+This builds the backend image and starts PostgreSQL, the backend and Keycloak. Until the reverse proxy is added, the backend is temporarily published on http://localhost:8080.
+
+Every request needs a login. Open http://localhost:8080/oauth2/authorization/keycloak and log in on Keycloak's page as one of the test users below; the browser then holds a session, and the API answers in the same browser, for example at http://localhost:8080/api/boats. Without a session, the API answers 401. Swagger UI is at http://localhost:8080/swagger-ui.html, behind the same login.
 
 ### Keycloak
 
@@ -48,6 +50,12 @@ docker compose down -v
 cd backend
 ./mvnw verify
 ```
+
+## Continuous integration
+
+GitHub Actions runs the backend tests, builds the Docker images, then starts the stack with Docker Compose and runs a smoke test against the real images. The smoke test checks that the API refuses a request without a session (401, in Problem Details), and that the login address redirects to Keycloak's login page with the expected redirect URI.
+
+It does not log in: a scripted login would have to fill in Keycloak's login form, so it would depend on the HTML of that page and break whenever Keycloak changes it. The login is checked by hand in the browser instead: open the login address, log in as a test user, and check that the API answers. A scripted login in the CI is a possible improvement.
 
 ## Technical choices
 

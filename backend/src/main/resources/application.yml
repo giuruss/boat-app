@@ -15,3 +15,15 @@ spring:
         max-page-size: 100
         # Spring Data's stable JSON page format: content, plus page (size, number, totalElements, totalPages).
         serialization-mode: via-dto
+
+boat-app:
+  keycloak:
+    # From the environment only, with no default: the backend refuses to start if one is missing,
+    # so a development value can never reach production by accident. Docker Compose sets them.
+    # Public address: followed by the browser, and the issuer written in every token.
+    public-url: ${KEYCLOAK_PUBLIC_URL}
+    # Internal address: called by the backend itself.
+    internal-url: ${KEYCLOAK_INTERNAL_URL}
+    client-secret: ${KEYCLOAK_CLIENT_SECRET}
+    realm: boat-app
+    client-id: boat-app-backend

@@ -1,0 +1,8 @@
+# Loaded by Spring Boot on top of the main application.yml, for the tests only.
+# Dummy Keycloak settings: the tests use Spring Security's mocked login and never contact Keycloak.
+# The two addresses differ, so that tests can tell which one a URL uses.
+boat-app:
+  keycloak:
+    public-url: http://public.keycloak.test
+    internal-url: http://internal.keycloak.test
+    client-secret: test-secret

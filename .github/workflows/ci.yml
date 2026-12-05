@@ -36,18 +36,35 @@ jobs:
       - name: Build the Docker images
         run: docker compose build
 
-      # Smoke test: start the real images, as docker compose up does, and call the API.
+      # Smoke test: start the real images, as docker compose up does, and check that login is required.
+      # It does not log in: see "Continuous integration" in the README.
       - name: Start the stack
         run: docker compose up -d
 
-      - name: Call the API on the running stack
+      - name: Check that the API refuses a request without a session
         run: |
           # The backend needs a few seconds to start: retry for up to about a minute.
-          curl --fail --silent --show-error \
+          # Without --fail, any HTTP answer, 401 included, ends the retries.
+          status=$(curl --silent --show-error \
             --retry 30 --retry-delay 2 --retry-all-errors \
-            --output page.json http://localhost:8080/api/boats
-          # The answer must be a page in the stable format, with the configured default size.
-          jq -e '(.content | type == "array") and .page.size == 10' page.json
+            --output problem.json --write-out '%{http_code}' http://localhost:8080/api/boats)
+          echo "Status: $status"
+          test "$status" = 401
+          # The answer must be in Problem Details.
+          jq -e '.status == 401 and .title == "Unauthorized"' problem.json
+
+      - name: Check that the login address redirects to Keycloak
+        run: |
+          read -r status location < <(curl --silent --show-error --output /dev/null \
+            --write-out '%{http_code} %{redirect_url}' http://localhost:8080/oauth2/authorization/keycloak)
+          # Decode the percent-encoded characters, so that the checks below do not depend on the encoding.
+          location=$(printf '%b' "${location//%/\\x}")
+          echo "Status: $status"
+          echo "Location: $location"
+          test "$status" = 302
+          # Keycloak's public login page, and the backend's callback address as redirect URI.
+          [[ "$location" == "http://localhost:8180/realms/boat-app/protocol/openid-connect/auth?"* ]]
+          [[ "$location" == *"redirect_uri=http://localhost:8080/login/oauth2/code/keycloak"* ]]
 
       - name: Show the container logs
         if: failure()

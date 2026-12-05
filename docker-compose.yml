@@ -2,6 +2,8 @@
 # Keycloak's public address: the browser reaches Keycloak there, and every token carries it as issuer
 # (decision record 0004). In production, only this value would change, for example to https://auth.example.com.
 x-keycloak-public-url: &keycloak-public-url http://localhost:8180
+# Keycloak's address inside the Docker network: the backend calls Keycloak there (tokens, user info, signing keys).
+x-keycloak-internal-url: &keycloak-internal-url http://keycloak:8080
 # Development-only secret of the backend's Keycloak client: never reuse it in production.
 x-keycloak-client-secret: &keycloak-client-secret dev-only-boat-app-backend-secret
 
@@ -30,6 +32,11 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/boatapp
       SPRING_DATASOURCE_USERNAME: boatapp
       SPRING_DATASOURCE_PASSWORD: boatapp
+      # Read only from the environment (no default in application.yml). No depends_on on Keycloak:
+      # the backend contacts it only at the first login.
+      KEYCLOAK_PUBLIC_URL: *keycloak-public-url
+      KEYCLOAK_INTERNAL_URL: *keycloak-internal-url
+      KEYCLOAK_CLIENT_SECRET: *keycloak-client-secret
     # Temporary: published until the reverse proxy is added.
     ports:
       - "8080:8080"

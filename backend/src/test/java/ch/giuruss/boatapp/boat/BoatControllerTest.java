@@ -7,6 +7,8 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -27,6 +29,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -37,11 +40,17 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 
+import ch.giuruss.boatapp.security.SecurityConfiguration;
+
 /**
  * The HTTP contract of /api/boats: status codes, JSON shape, Problem Details, and how page parameters reach the
  * service.
+ * <p>
+ * Every request carries a mocked login, and those that change data a CSRF token; the security rules themselves are
+ * tested in {@link BoatApiSecurityTest}.
  */
 @WebMvcTest(BoatController.class)
+@Import(SecurityConfiguration.class)
 class BoatControllerTest {
 
 	@Autowired
@@ -55,7 +64,7 @@ class BoatControllerTest {
 		BoatResponse boat = new BoatResponse(7L, "Sea Breeze", null, Instant.parse("2026-12-04T10:15:30.123456Z"));
 		when(boatService.list(any())).thenReturn(new PageImpl<>(List.of(boat), PageRequest.of(0, 10), 1));
 
-		mockMvc.perform(get("/api/boats"))
+		mockMvc.perform(get("/api/boats").with(oidcLogin()))
 				.andExpect(status().isOk())
 				.andExpect(content().json("""
 						{
@@ -79,7 +88,7 @@ class BoatControllerTest {
 	void pageParametersAreAppliedWithTheirLimits(String url, int expectedPage, int expectedSize) throws Exception {
 		when(boatService.list(any())).thenReturn(Page.empty());
 
-		mockMvc.perform(get(url)).andExpect(status().isOk());
+		mockMvc.perform(get(url).with(oidcLogin())).andExpect(status().isOk());
 
 		ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
 		verify(boatService).list(pageable.capture());
@@ -93,7 +102,7 @@ class BoatControllerTest {
 				Instant.parse("2026-12-04T10:15:30.123456Z"));
 		when(boatService.get(7L)).thenReturn(boat);
 
-		mockMvc.perform(get("/api/boats/7"))
+		mockMvc.perform(get("/api/boats/7").with(oidcLogin()))
 				.andExpect(status().isOk())
 				.andExpect(content().json("""
 						{ "id": 7, "name": "Sea Breeze", "description": "A small sailing boat", "createdAt": "2026-12-04T10:15:30.123456Z" }
@@ -104,7 +113,7 @@ class BoatControllerTest {
 	void getOfAnUnknownIdIsA404ProblemDetail() throws Exception {
 		when(boatService.get(42L)).thenThrow(new BoatNotFoundException(42L));
 
-		mockMvc.perform(get("/api/boats/42"))
+		mockMvc.perform(get("/api/boats/42").with(oidcLogin()))
 				.andExpect(status().isNotFound())
 				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
 				.andExpect(content().json("""
@@ -114,7 +123,7 @@ class BoatControllerTest {
 
 	@Test
 	void getWithANonNumericIdIsA400ProblemDetail() throws Exception {
-		mockMvc.perform(get("/api/boats/abc"))
+		mockMvc.perform(get("/api/boats/abc").with(oidcLogin()))
 				.andExpect(status().isBadRequest())
 				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
 				.andExpect(content().json("""
@@ -129,7 +138,7 @@ class BoatControllerTest {
 				Instant.parse("2026-12-05T09:30:15.123456Z")));
 
 		// id, createdAt and unknown fields are not part of BoatRequest: they are ignored.
-		mockMvc.perform(post("/api/boats").contentType(MediaType.APPLICATION_JSON).content("""
+		mockMvc.perform(post("/api/boats").with(oidcLogin()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
 				{ "id": 99, "name": "Sea Breeze", "description": "A small sailing boat",
 				  "createdAt": "2000-01-01T00:00:00Z", "unknown": true }
 				"""))
@@ -147,7 +156,7 @@ class BoatControllerTest {
 		String description = "d".repeat(1000);
 		when(boatService.create(any())).thenReturn(new BoatResponse(7L, name, description, Instant.now()));
 
-		mockMvc.perform(post("/api/boats").contentType(MediaType.APPLICATION_JSON).content("""
+		mockMvc.perform(post("/api/boats").with(oidcLogin()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
 				{ "name": "%s", "description": "%s" }
 				""".formatted(name, description)))
 				.andExpect(status().isCreated());
@@ -157,7 +166,8 @@ class BoatControllerTest {
 	@MethodSource("invalidBoats")
 	void createWithAnInvalidBoatIsA400ProblemDetailListingEachInvalidField(String requestBody, String expectedErrors)
 			throws Exception {
-		mockMvc.perform(post("/api/boats").contentType(MediaType.APPLICATION_JSON).content(requestBody))
+		mockMvc.perform(post("/api/boats").with(oidcLogin()).with(csrf())
+				.contentType(MediaType.APPLICATION_JSON).content(requestBody))
 				.andExpect(status().isBadRequest())
 				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
 				.andExpect(content().json("""
@@ -194,7 +204,7 @@ class BoatControllerTest {
 		when(boatService.update(eq(7L), any())).thenReturn(new BoatResponse(7L, "New name", null,
 				Instant.parse("2026-12-04T10:15:30.123456Z")));
 
-		mockMvc.perform(put("/api/boats/7").contentType(MediaType.APPLICATION_JSON).content("""
+		mockMvc.perform(put("/api/boats/7").with(oidcLogin()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
 				{ "name": "New name" }
 				"""))
 				.andExpect(status().isOk())
@@ -208,7 +218,7 @@ class BoatControllerTest {
 	void updateOfAnUnknownIdIsA404ProblemDetail() throws Exception {
 		when(boatService.update(eq(42L), any())).thenThrow(new BoatNotFoundException(42L));
 
-		mockMvc.perform(put("/api/boats/42").contentType(MediaType.APPLICATION_JSON).content("""
+		mockMvc.perform(put("/api/boats/42").with(oidcLogin()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
 				{ "name": "New name" }
 				"""))
 				.andExpect(status().isNotFound())
@@ -221,7 +231,7 @@ class BoatControllerTest {
 	// The validation rules are those of BoatRequest, tested in detail on POST: one case shows PUT applies them.
 	@Test
 	void updateWithAnInvalidBoatIsA400ProblemDetail() throws Exception {
-		mockMvc.perform(put("/api/boats/7").contentType(MediaType.APPLICATION_JSON).content("""
+		mockMvc.perform(put("/api/boats/7").with(oidcLogin()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
 				{ "name": " " }
 				"""))
 				.andExpect(status().isBadRequest())
@@ -234,7 +244,7 @@ class BoatControllerTest {
 
 	@Test
 	void deleteAnswers204WithNoBody() throws Exception {
-		mockMvc.perform(delete("/api/boats/7"))
+		mockMvc.perform(delete("/api/boats/7").with(oidcLogin()).with(csrf()))
 				.andExpect(status().isNoContent())
 				.andExpect(content().string(""));
 		verify(boatService).delete(7L);
@@ -244,7 +254,7 @@ class BoatControllerTest {
 	void deleteOfAnUnknownIdIsA404ProblemDetail() throws Exception {
 		doThrow(new BoatNotFoundException(42L)).when(boatService).delete(42L);
 
-		mockMvc.perform(delete("/api/boats/42"))
+		mockMvc.perform(delete("/api/boats/42").with(oidcLogin()).with(csrf()))
 				.andExpect(status().isNotFound())
 				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
 				.andExpect(content().json("""
@@ -254,7 +264,8 @@ class BoatControllerTest {
 
 	@Test
 	void createWithMalformedJsonIsA400ProblemDetail() throws Exception {
-		mockMvc.perform(post("/api/boats").contentType(MediaType.APPLICATION_JSON).content("{ \"name\": "))
+		mockMvc.perform(post("/api/boats").with(oidcLogin()).with(csrf())
+				.contentType(MediaType.APPLICATION_JSON).content("{ \"name\": "))
 				.andExpect(status().isBadRequest())
 				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
 				.andExpect(content().json("""
