@@ -57,8 +57,9 @@ jobs:
 
       - name: Check that the API refuses a request without a session
         run: |
-          # The backend needs a few seconds to start: retry for up to about a minute.
-          # Without --fail, any HTTP answer, 401 included, ends the retries.
+          # The backend needs a few seconds to start: retry for up to about a minute. Until it is ready, the proxy
+          # answers 502, which curl retries as a temporary error. Without --fail, any other HTTP answer, 401
+          # included, ends the retries.
           status=$(curl --silent --show-error \
             --retry 30 --retry-delay 2 --retry-all-errors \
             --output problem.json --write-out '%{http_code}' http://localhost:8080/api/boats)
@@ -76,10 +77,24 @@ jobs:
           location=$(printf '%b' "${location//%/\\x}")
           echo "Status: $status"
           echo "Location: $location"
-          test "$status" = 302
-          # Keycloak's public login page, and the backend's callback address as redirect URI.
+          # 303 See Other: the answer of Spring's forwarded headers filter, behind the proxy.
+          test "$status" = 303
+          # Keycloak's public login page, and the browser's callback address as redirect URI, built by the
+          # backend from the headers the proxy forwards.
           [[ "$location" == "http://localhost:8180/realms/boat-app/protocol/openid-connect/auth?"* ]]
           [[ "$location" == *"redirect_uri=http://localhost:8080/login/oauth2/code/keycloak"* ]]
+
+      - name: Check that the proxy serves the Angular app
+        run: |
+          # The home page, and a client-side route opened directly: both get Angular's index.html
+          # (single-page application fallback).
+          for path in / /boats/12; do
+            status=$(curl --silent --show-error --output index.html --write-out '%{http_code}' \
+              "http://localhost:8080$path")
+            echo "$path: $status"
+            test "$status" = 200
+            grep -q '<app-root></app-root>' index.html
+          done
 
       - name: Show the container logs
         if: failure()

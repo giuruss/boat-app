@@ -1,0 +1,8 @@
+# Keep the Docker build context small and reproducible: the image builds from sources only,
+# and npm ci installs the dependencies inside the image.
+node_modules/
+dist/
+.angular/
+.idea/
+Dockerfile
+.dockerignore

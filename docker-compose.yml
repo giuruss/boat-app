@@ -37,7 +37,18 @@ services:
       KEYCLOAK_PUBLIC_URL: *keycloak-public-url
       KEYCLOAK_INTERNAL_URL: *keycloak-internal-url
       KEYCLOAK_CLIENT_SECRET: *keycloak-client-secret
-    # Temporary: published until the reverse proxy is added.
+    # No published port: the backend is reachable only inside the Docker network, through the proxy.
+
+  # The reverse proxy, which also serves the Angular app: the browser's only way into the application.
+  frontend:
+    build: ./frontend
+    # nginx resolves the backend's host name only at startup: it refuses to start if the name does not exist yet,
+    # and if Compose recreates the backend with a new IP address, nginx would keep the old one and answer 502.
+    # restart: true makes Compose restart nginx whenever it updates the backend.
+    depends_on:
+      backend:
+        condition: service_started
+        restart: true
     ports:
       - "8080:8080"
 

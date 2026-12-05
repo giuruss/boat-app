@@ -16,9 +16,9 @@ From the repository root:
 docker compose up --build
 ```
 
-This builds the backend image and starts PostgreSQL, the backend and Keycloak. Until the reverse proxy is added, the backend is temporarily published on http://localhost:8080.
+This builds the backend and frontend images and starts PostgreSQL, the backend, Keycloak and the reverse proxy. Open the application at http://localhost:8080: the reverse proxy (nginx) serves the Angular app there and forwards the API, login and logout requests to the backend, which is not published on the host.
 
-Every request needs a login. Open http://localhost:8080/oauth2/authorization/keycloak and log in on Keycloak's page as one of the test users below; the browser then holds a session, and the API answers in the same browser, for example at http://localhost:8080/api/boats. Without a session, the API answers 401. Swagger UI is at http://localhost:8080/swagger-ui.html, behind the same login. To log out, open http://localhost:8080/logout and confirm: this ends the session in the application and in Keycloak, so the next login asks for the password again.
+Every request needs a login: the app sends the browser to Keycloak's login page, where you log in as one of the test users below. The browser then holds a session, and the API answers in the same browser, for example at http://localhost:8080/api/boats; without a session, it answers 401. Swagger UI is at http://localhost:8080/swagger-ui.html, behind the same login. Logging out from the app ends the session in the application and in Keycloak, so the next login asks for the password again.
 
 ### Keycloak
 
@@ -49,7 +49,7 @@ npm ci
 npm start
 ```
 
-Then open http://localhost:4200. The development server forwards the API, login and logout paths to the backend on http://localhost:8080 ([frontend/proxy.conf.json](frontend/proxy.conf.json)), so the browser sees the app and the API on one origin. For this, the realm file also accepts http://localhost:4200 as a development address for the login callback and the return after logout.
+Then open http://localhost:4200. The development server forwards the API, login and logout paths to the reverse proxy on http://localhost:8080, which forwards them to the backend ([frontend/proxy.conf.json](frontend/proxy.conf.json)), so the browser sees the app and the API on one origin. For this, the realm file also accepts http://localhost:4200 as a development address for the login callback and the return after logout.
 
 To run the frontend tests: `npm test -- --watch=false` in `frontend/`.
 
@@ -68,7 +68,7 @@ cd backend
 
 ## Continuous integration
 
-GitHub Actions runs the backend and frontend tests, builds the Docker images, then starts the stack with Docker Compose and runs a smoke test against the real images. The smoke test checks that the API refuses a request without a session (401, in Problem Details), and that the login address redirects to Keycloak's login page with the expected redirect URI.
+GitHub Actions runs the backend and frontend tests, builds the Docker images, then starts the stack with Docker Compose and runs a smoke test against the real images. The smoke test checks that the API refuses a request without a session (401, in Problem Details), that the login address redirects to Keycloak's login page with the expected redirect URI, and that the reverse proxy serves the Angular app, also for a client-side route opened directly.
 
 It does not log in: a scripted login would have to fill in Keycloak's login form, so it would depend on the HTML of that page and break whenever Keycloak changes it. The login is checked by hand in the browser instead: open the login address, log in as a test user, and check that the API answers. A scripted login in the CI is a possible improvement.
 
@@ -83,7 +83,7 @@ It does not log in: a scripted login would have to fill in Keycloak's login form
 - **API:** REST endpoints under `/api/boats`, paginated by page number with a fixed order (newest first), and errors in the standard Problem Details format (RFC 9457), with the invalid fields listed.
 - **Authentication:** OAuth 2.0 with OpenID Connect, with Keycloak as the authorization server. Users log in on Keycloak's own login page (Authorization Code flow).
 - **Backend for Frontend:** the backend keeps the tokens in a server-side session; the browser holds only an HttpOnly session cookie, so no script in the page can steal a token. Spring's CSRF protection covers the cookie.
-- **Reverse proxy:** in its own container, it serves the compiled Angular app and forwards API and login requests to the backend, so both share one origin.
+- **Reverse proxy:** nginx, in its own container, serves the compiled Angular app and forwards API and login requests to the backend, so both share one origin. It runs as a normal user rather than root. The backend builds its login addresses from the `X-Forwarded-*` headers that nginx sets, and is reachable only through the proxy: only the proxy and Keycloak are published on the host.
 - **Account deactivation:** OpenID Connect Back-Channel Logout. When an administrator ends a user's session in Keycloak, Keycloak notifies the backend, which destroys the matching session immediately.
 
 ## Decision records

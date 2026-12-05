@@ -16,6 +16,12 @@ spring:
         # Spring Data's stable JSON page format: content, plus page (size, number, totalElements, totalPages).
         serialization-mode: via-dto
 
+server:
+  # Behind the reverse proxy: Spring builds the login callback and the return address after logout from the
+  # X-Forwarded-* headers set by nginx, so they carry the browser's address, not backend:8080.
+  # Safe only because the backend is reachable through the proxy alone, which overwrites these headers.
+  forward-headers-strategy: framework
+
 boat-app:
   keycloak:
     # From the environment only, with no default: the backend refuses to start if one is missing,
