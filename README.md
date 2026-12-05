@@ -17,7 +17,7 @@ docker compose up --build
 
 This builds the backend image and starts PostgreSQL, the backend and Keycloak. Until the reverse proxy is added, the backend is temporarily published on http://localhost:8080.
 
-Every request needs a login. Open http://localhost:8080/oauth2/authorization/keycloak and log in on Keycloak's page as one of the test users below; the browser then holds a session, and the API answers in the same browser, for example at http://localhost:8080/api/boats. Without a session, the API answers 401. Swagger UI is at http://localhost:8080/swagger-ui.html, behind the same login.
+Every request needs a login. Open http://localhost:8080/oauth2/authorization/keycloak and log in on Keycloak's page as one of the test users below; the browser then holds a session, and the API answers in the same browser, for example at http://localhost:8080/api/boats. Without a session, the API answers 401. Swagger UI is at http://localhost:8080/swagger-ui.html, behind the same login. To log out, open http://localhost:8080/logout and confirm: this ends the session in the application and in Keycloak, so the next login asks for the password again.
 
 ### Keycloak
 

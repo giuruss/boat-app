@@ -1,6 +1,7 @@
 package ch.giuruss.boatapp.security;
 
 import java.util.LinkedHashMap;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -10,6 +11,7 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInitiatedLogoutSuccessHandler;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
@@ -41,7 +43,8 @@ public class SecurityConfiguration {
 	 */
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http,
-			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) {
+			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver,
+			ClientRegistrationRepository clientRegistrationRepository) {
 		RequestMatcher api = PathPatternRequestMatcher.withDefaults().matcher("/api/**");
 		AuthenticationEntryPoint apiEntryPoint = (request, response, exception) -> exceptionResolver
 			.resolveException(request, response, null, exception);
@@ -50,8 +53,16 @@ public class SecurityConfiguration {
 		LinkedHashMap<RequestMatcher, AccessDeniedHandler> accessDeniedHandlers = new LinkedHashMap<>();
 		accessDeniedHandlers.put(api, apiAccessDeniedHandler);
 
+		// Logout (POST /logout, with the CSRF token) ends the session here, then sends the browser to Keycloak's
+		// logout endpoint, which ends the Keycloak session too and sends the browser back to the application.
+		// Keycloak accepts only the return addresses listed in the realm file.
+		OidcClientInitiatedLogoutSuccessHandler keycloakLogout = new OidcClientInitiatedLogoutSuccessHandler(
+				clientRegistrationRepository);
+		keycloakLogout.setPostLogoutRedirectUri("{baseUrl}/");
+
 		http.authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
 			.oauth2Login(Customizer.withDefaults())
+			.logout(logout -> logout.logoutSuccessHandler(keycloakLogout))
 			// The token travels in the XSRF-TOKEN cookie, readable by Angular, which copies it into the
 			// X-XSRF-TOKEN header of every request that changes data.
 			.csrf(csrf -> csrf.spa())
@@ -63,8 +74,8 @@ public class SecurityConfiguration {
 	}
 
 	/**
-	 * Keycloak as the backend sees it (decision record 0004). The browser follows the authorization endpoint, so it
-	 * is on the public address; the backend calls the token, user info and key set endpoints itself, so they are on
+	 * Keycloak as the backend sees it (decision record 0004). The browser follows the authorization and logout
+	 * endpoints, so they are on the public address; the backend calls the token, user info and key set endpoints itself, so they are on
 	 * the internal address. Every token carries the public address as issuer, and Spring checks it.
 	 * <p>
 	 * Declared here rather than in Spring Boot's properties, which would ask Keycloak for its configuration through
@@ -95,6 +106,9 @@ public class SecurityConfiguration {
 			.userInfoUri(internalEndpoints + "/userinfo")
 			.jwkSetUri(internalEndpoints + "/certs")
 			.issuerUri(publicRealmUrl)
+			// Normally found by discovery: Keycloak's logout endpoint. The browser follows it: public address.
+			.providerConfigurationMetadata(
+					Map.of("end_session_endpoint", publicRealmUrl + "/protocol/openid-connect/logout"))
 			// The user's name in Spring: readable in logs, and Keycloak does not let users change it by default.
 			.userNameAttributeName("preferred_username")
 			.build();
