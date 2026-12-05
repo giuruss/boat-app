@@ -15,7 +15,20 @@ From the repository root:
 docker compose up --build
 ```
 
-This builds the backend image and starts PostgreSQL and the backend. Until the reverse proxy is added, the backend is temporarily published on http://localhost:8080, and the API can be tried in Swagger UI at http://localhost:8080/swagger-ui.html.
+This builds the backend image and starts PostgreSQL, the backend and Keycloak. Until the reverse proxy is added, the backend is temporarily published on http://localhost:8080, and the API can be tried in Swagger UI at http://localhost:8080/swagger-ui.html.
+
+### Keycloak
+
+Keycloak, the authorization server, is published on http://localhost:8180. Its `boat-app` realm is imported at startup from [keycloak/boat-app-realm.json](keycloak/boat-app-realm.json), with two test users:
+
+| User | Password |
+| --- | --- |
+| `alice` | `alice` |
+| `bob` | `bob` |
+
+The administration console is at http://localhost:8180/admin (user `admin`, password `admin`).
+
+This is a demo setup (see [decision record 0009](docs/decisions/0009-keycloak-setup.md)): Keycloak runs in development mode with in-memory storage, and all these passwords and the client secret are development-only values. Changes made in the administration console are lost whenever Keycloak restarts; to reset everything, run `docker compose down`, then `docker compose up`. Production would need Keycloak's production mode with HTTPS and a domain name, secrets outside the repository, and Keycloak's own database with backups.
 
 To stop the application:
 

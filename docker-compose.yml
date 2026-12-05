@@ -1,3 +1,10 @@
+# Values shared by several services, defined once (YAML anchors).
+# Keycloak's public address: the browser reaches Keycloak there, and every token carries it as issuer
+# (decision record 0004). In production, only this value would change, for example to https://auth.example.com.
+x-keycloak-public-url: &keycloak-public-url http://localhost:8180
+# Development-only secret of the backend's Keycloak client: never reuse it in production.
+x-keycloak-client-secret: &keycloak-client-secret dev-only-boat-app-backend-secret
+
 services:
   postgres:
     image: postgres:18
@@ -26,6 +33,40 @@ services:
     # Temporary: published until the reverse proxy is added.
     ports:
       - "8080:8080"
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    # Demo setup (decision record 0009): development mode, and the realm imported at every start.
+    command: ["start-dev", "--import-realm"]
+    environment:
+      # In-memory storage: every start, plain restarts included, recreates the realm from the file.
+      KC_DB: dev-mem
+      # One fixed public identity, whoever calls Keycloak; calls through the Docker network keep working.
+      KC_HOSTNAME: *keycloak-public-url
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      # Development-only administrator: never reuse these credentials in production.
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # Read by the realm file, so the secret is written only once, above.
+      BOAT_APP_CLIENT_SECRET: *keycloak-client-secret
+    volumes:
+      - ./keycloak/boat-app-realm.json:/opt/keycloak/data/import/boat-app-realm.json:ro
+    # The browser reaches Keycloak on port 8180 (port 8080 on the host is the application's).
+    ports:
+      - "8180:8080"
+    healthcheck:
+      # The image has no curl: ask the health endpoint (management port 9000) through bash.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/localhost/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
 
 volumes:
   postgres-data:
