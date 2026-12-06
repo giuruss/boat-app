@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -28,8 +29,11 @@ import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.access.RequestMatcherDelegatingAccessDeniedHandler;
 import org.springframework.security.web.authentication.logout.DelegatingLogoutSuccessHandler;
 import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.AndRequestMatcher;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
@@ -86,8 +90,20 @@ public class SecurityConfiguration {
 		DelegatingLogoutSuccessHandler keycloakLogout = new DelegatingLogoutSuccessHandler(logoutSuccessHandlers);
 		keycloakLogout.setDefaultLogoutSuccessHandler(redirectToKeycloak);
 
+		// After login, Spring sends the browser back to the request saved when the session was missing. Only a GET
+		// request asking for a page outside the API is saved, such as Swagger UI. An API address, even typed in the
+		// address bar, would bring the browser back to JSON instead of the app; without a saved request, the browser
+		// lands on the app's home page. This rule replaces Spring's default one, so it states every condition.
+		HttpSessionRequestCache requestCache = new HttpSessionRequestCache();
+		MediaTypeRequestMatcher asksForAPage = new MediaTypeRequestMatcher(MediaType.TEXT_HTML);
+		asksForAPage.setIgnoredMediaTypes(Set.of(MediaType.ALL));
+		requestCache.setRequestMatcher(new AndRequestMatcher(
+				PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/**"),
+				new NegatedRequestMatcher(api), asksForAPage));
+
 		http.authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
 			.oauth2Login(Customizer.withDefaults())
+			.requestCache(cache -> cache.requestCache(requestCache))
 			.logout(logout -> logout.logoutSuccessHandler(keycloakLogout))
 			// The token travels in the XSRF-TOKEN cookie, readable by Angular, which copies it into the
 			// X-XSRF-TOKEN header of every request that changes data.

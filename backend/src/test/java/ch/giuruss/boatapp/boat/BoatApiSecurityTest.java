@@ -50,6 +50,9 @@ class BoatApiSecurityTest {
 			{ "name": "Sea Breeze" }
 			""";
 
+	/** The session attribute where Spring's {@code HttpSessionRequestCache} keeps the saved request. */
+	private static final String SAVED_REQUEST = "SPRING_SECURITY_SAVED_REQUEST";
+
 	@Autowired
 	private MockMvc mockMvc;
 
@@ -110,6 +113,43 @@ class BoatApiSecurityTest {
 		mockMvc.perform(get("/").accept(MediaType.TEXT_HTML))
 				.andExpect(status().isFound())
 				.andExpect(header().string(HttpHeaders.LOCATION, "/oauth2/authorization/keycloak"));
+	}
+
+	// After login, Spring sends the browser back to the request saved when the session was missing. An API address
+	// must never be saved: the browser would land on JSON (/api/boats?continue) instead of the app.
+	@Test
+	void apiCallFromAngularWithoutSessionIsNotSavedForAfterLogin() throws Exception {
+		MockHttpSession session = new MockHttpSession();
+
+		// Angular's HttpClient default Accept header.
+		mockMvc.perform(get("/api/boats").session(session)
+				.header(HttpHeaders.ACCEPT, "application/json, text/plain, */*"))
+				.andExpect(status().isUnauthorized());
+
+		assertThat(session.getAttribute(SAVED_REQUEST)).isNull();
+	}
+
+	@Test
+	void apiAddressOpenedInTheBrowserWithoutSessionIsNotSavedForAfterLogin() throws Exception {
+		MockHttpSession session = new MockHttpSession();
+
+		// A browser's Accept header when the address is typed in the address bar.
+		mockMvc.perform(get("/api/boats").session(session)
+				.header(HttpHeaders.ACCEPT, "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"))
+				.andExpect(status().isUnauthorized());
+
+		assertThat(session.getAttribute(SAVED_REQUEST)).isNull();
+	}
+
+	@Test
+	void pageAskedWithoutSessionIsStillSavedForAfterLogin() throws Exception {
+		MockHttpSession session = new MockHttpSession();
+
+		// Swagger UI opened before login: the browser comes back to it after login.
+		mockMvc.perform(get("/swagger-ui.html").session(session).accept(MediaType.TEXT_HTML))
+				.andExpect(status().isFound());
+
+		assertThat(session.getAttribute(SAVED_REQUEST)).isNotNull();
 	}
 
 	@Test
