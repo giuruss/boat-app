@@ -1,45 +1,65 @@
-<h1>Add a boat</h1>
+@if (loadState() === 'not-found') {
+  <h1>Boat not found</h1>
+  <p>This boat does not exist. It may have been deleted.</p>
+  <a routerLink="/boats">Go to the boat list</a>
+} @else {
+  <h1>{{ editing ? 'Edit the boat' : 'Add a boat' }}</h1>
 
-@if (formError(); as message) {
-  <p class="alert" role="alert">{{ message }}</p>
+  @if (loadState() === 'loading') {
+    <p role="status">Loading…</p>
+  } @else if (loadState() === 'error') {
+    <div class="alert" role="alert">
+      <p>The boat could not be loaded. Please try again later.</p>
+      <button type="button" (click)="load()">Try again</button>
+    </div>
+  } @else {
+    @if (formError(); as message) {
+      <p class="alert" role="alert">{{ message }}</p>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="save()">
+      @let nameError = errorOf('name');
+      <div class="field">
+        <label for="name">Name</label>
+        <input
+          id="name"
+          type="text"
+          formControlName="name"
+          autocomplete="off"
+          [attr.aria-invalid]="nameError ? true : null"
+          [attr.aria-describedby]="nameError ? 'name-error' : null"
+        />
+        @if (nameError) {
+          <p id="name-error" class="field-error" role="alert">{{ nameError }}</p>
+        }
+      </div>
+
+      @let descriptionError = errorOf('description');
+      <div class="field">
+        <label for="description">Description <span class="optional">(optional)</span></label>
+        <textarea
+          id="description"
+          formControlName="description"
+          rows="5"
+          [attr.aria-invalid]="descriptionError ? true : null"
+          [attr.aria-describedby]="descriptionError ? 'description-error' : null"
+        ></textarea>
+        @if (descriptionError) {
+          <p id="description-error" class="field-error" role="alert">{{ descriptionError }}</p>
+        }
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="primary" [disabled]="saving()">
+          {{ saving() ? 'Saving…' : 'Save' }}
+        </button>
+        <!-- Cancel leads back to where the form was opened from: the list, or the boat's page. -->
+        @if (boatId === null) {
+          <a class="button" routerLink="/boats">Cancel</a>
+        } @else {
+          <a class="button" [routerLink]="['/boats', boatId]" [state]="fromList">Cancel</a>
+        }
+      </div>
+    </form>
+  }
 }
-
-<form [formGroup]="form" (ngSubmit)="save()">
-  @let nameError = errorOf('name');
-  <div class="field">
-    <label for="name">Name</label>
-    <input
-      id="name"
-      type="text"
-      formControlName="name"
-      autocomplete="off"
-      [attr.aria-invalid]="nameError ? true : null"
-      [attr.aria-describedby]="nameError ? 'name-error' : null"
-    />
-    @if (nameError) {
-      <p id="name-error" class="field-error" role="alert">{{ nameError }}</p>
-    }
-  </div>
-
-  @let descriptionError = errorOf('description');
-  <div class="field">
-    <label for="description">Description <span class="optional">(optional)</span></label>
-    <textarea
-      id="description"
-      formControlName="description"
-      rows="5"
-      [attr.aria-invalid]="descriptionError ? true : null"
-      [attr.aria-describedby]="descriptionError ? 'description-error' : null"
-    ></textarea>
-    @if (descriptionError) {
-      <p id="description-error" class="field-error" role="alert">{{ descriptionError }}</p>
-    }
-  </div>
-
-  <div class="actions">
-    <button type="submit" class="primary" [disabled]="saving()">
-      {{ saving() ? 'Saving…' : 'Save' }}
-    </button>
-    <a class="button" routerLink="/boats">Cancel</a>
-  </div>
-</form>

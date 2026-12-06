@@ -39,6 +39,12 @@ describe('routes', () => {
     expect(await harness.navigateByUrl('/boats/new', BoatForm)).toBeInstanceOf(BoatForm);
   });
 
+  it('shows the form to edit a boat at /boats/:id/edit', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    expect(await harness.navigateByUrl('/boats/12/edit', BoatForm)).toBeInstanceOf(BoatForm);
+  });
+
   it.each(['/unknown', '/boats/12/unknown/page'])(
     'shows the page not found view for %s, with a link to the boat list',
     async (url) => {

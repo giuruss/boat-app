@@ -11,6 +11,7 @@ export const routes: Routes = [
   // Before boats/:id, which would otherwise read "new" as a boat's id.
   { path: 'boats/new', component: BoatForm },
   { path: 'boats/:id', component: BoatDetail },
+  { path: 'boats/:id/edit', component: BoatForm },
   // Any other address, for example a mistyped one. Must stay last: the router tries the routes in order.
   { path: '**', component: NotFound },
 ];

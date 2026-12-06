@@ -59,4 +59,16 @@ describe('BoatApi', () => {
 
     expect(await created).toEqual(boat);
   });
+
+  it('updates a boat', async () => {
+    const updated = firstValueFrom(boatApi.update(12, { name: 'Blue Whale', description: '' }));
+
+    const request = http.expectOne('/api/boats/12');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ name: 'Blue Whale', description: '' });
+    const boat = { id: 12, name: 'Blue Whale', description: null, createdAt: '2026-12-05T10:00:00Z' };
+    request.flush(boat);
+
+    expect(await updated).toEqual(boat);
+  });
 });

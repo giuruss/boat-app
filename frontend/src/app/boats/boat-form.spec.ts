@@ -4,7 +4,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Subject, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { Boat, BoatApi } from './boat-api';
 import { BoatForm } from './boat-form';
 
@@ -12,8 +12,13 @@ import { BoatForm } from './boat-form';
 @Component({ template: '' })
 class BoatPageStub {}
 
+// Each test starts on the form to add a boat; the tests of editing then open the edit address.
 describe('BoatForm', () => {
-  let boatApi: { create: ReturnType<typeof vi.fn> };
+  let boatApi: {
+    create: ReturnType<typeof vi.fn>;
+    get: ReturnType<typeof vi.fn>;
+    update: ReturnType<typeof vi.fn>;
+  };
   let harness: RouterTestingHarness;
 
   const created: Boat = {
@@ -24,12 +29,13 @@ describe('BoatForm', () => {
   };
 
   beforeEach(async () => {
-    boatApi = { create: vi.fn() };
+    boatApi = { create: vi.fn(), get: vi.fn(), update: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
           { path: 'boats/new', component: BoatForm },
           { path: 'boats/:id', component: BoatPageStub },
+          { path: 'boats/:id/edit', component: BoatForm },
         ]),
         { provide: BoatApi, useValue: boatApi },
       ],
@@ -217,5 +223,126 @@ describe('BoatForm', () => {
     );
 
     expect(cancel?.getAttribute('href')).toBe('/boats');
+  });
+
+  describe('editing a boat', () => {
+    async function open(url: string, state?: { listPage: number }): Promise<void> {
+      await TestBed.inject(Router).navigateByUrl(url, { state });
+      await harness.fixture.whenStable();
+    }
+
+    function text(): string {
+      return element().textContent ?? '';
+    }
+
+    it('shows a loading state, then the form filled with the boat', async () => {
+      const answer = new Subject<Boat>();
+      boatApi.get.mockReturnValue(answer);
+
+      await open('/boats/12/edit');
+      expect(element().querySelector('h1')?.textContent).toBe('Edit the boat');
+      expect(text()).toContain('Loading…');
+      expect(element().querySelector('form')).toBeNull();
+
+      answer.next(created);
+      await harness.fixture.whenStable();
+
+      expect(boatApi.get).toHaveBeenCalledWith(12);
+      expect(field('name').value).toBe('Sea Breeze');
+      expect(field('description').value).toBe('A fast sloop');
+    });
+
+    it('shows an empty description when the boat has none', async () => {
+      boatApi.get.mockReturnValue(of({ ...created, description: null }));
+
+      await open('/boats/12/edit');
+
+      expect(field('description').value).toBe('');
+    });
+
+    it('shows that the boat does not exist when the backend answers 404', async () => {
+      boatApi.get.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+
+      await open('/boats/12/edit');
+
+      expect(element().querySelector('h1')?.textContent).toBe('Boat not found');
+      expect(element().querySelector('form')).toBeNull();
+    });
+
+    it('shows that the boat does not exist for an invalid id, without asking the backend', async () => {
+      await open('/boats/abc/edit');
+
+      expect(boatApi.get).not.toHaveBeenCalled();
+      expect(element().querySelector('h1')?.textContent).toBe('Boat not found');
+    });
+
+    it('shows an error when the boat cannot be loaded, and loads it again on request', async () => {
+      boatApi.get.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+      await open('/boats/12/edit');
+
+      expect(text()).toContain('The boat could not be loaded. Please try again later.');
+
+      boatApi.get.mockReturnValueOnce(of(created));
+      (element().querySelector('.alert button') as HTMLButtonElement).click();
+      await harness.fixture.whenStable();
+
+      expect(boatApi.get).toHaveBeenCalledTimes(2);
+      expect(field('name').value).toBe('Sea Breeze');
+    });
+
+    it("updates the boat, then shows its page in the form's place, with the list page", async () => {
+      boatApi.get.mockReturnValue(of(created));
+      boatApi.update.mockReturnValue(of({ ...created, name: 'Blue Whale' }));
+      await open('/boats/12/edit', { listPage: 3 });
+      await type('name', 'Blue Whale');
+
+      const replaceState = vi.spyOn(TestBed.inject(Location), 'replaceState');
+      await save();
+
+      expect(boatApi.update).toHaveBeenCalledWith(12, {
+        name: 'Blue Whale',
+        description: 'A fast sloop',
+      });
+      expect(boatApi.create).not.toHaveBeenCalled();
+      expect(TestBed.inject(Router).url).toBe('/boats/12');
+      expect(replaceState).toHaveBeenCalled();
+      expect(TestBed.inject(Location).getState()).toMatchObject({ listPage: 3 });
+    });
+
+    it('checks the values as when adding a boat', async () => {
+      boatApi.get.mockReturnValue(of(created));
+      await open('/boats/12/edit');
+
+      await type('name', '');
+      await save();
+
+      expect(errorUnder('name')).toBe('Name is required.');
+      expect(boatApi.update).not.toHaveBeenCalled();
+    });
+
+    it('says when the boat was deleted meanwhile, and keeps the values', async () => {
+      boatApi.get.mockReturnValue(of(created));
+      boatApi.update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await open('/boats/12/edit');
+      await type('name', 'Blue Whale');
+
+      await save();
+
+      expect(element().querySelector('.alert')?.textContent).toContain(
+        'This boat no longer exists. It may have been deleted.',
+      );
+      expect(field('name').value).toBe('Blue Whale');
+    });
+
+    it("cancels back to the boat's page", async () => {
+      boatApi.get.mockReturnValue(of(created));
+      await open('/boats/12/edit');
+
+      const cancel = Array.from(element().querySelectorAll('a')).find(
+        (link) => link.textContent?.trim() === 'Cancel',
+      );
+
+      expect(cancel?.getAttribute('href')).toBe('/boats/12');
+    });
   });
 });

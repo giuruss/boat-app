@@ -11,7 +11,10 @@ export interface Boat {
   createdAt: string;
 }
 
-/** A boat as the app sends it to create it: the backend sets the id and the creation date. */
+/**
+ * A boat as the app sends it to create or update it: the backend sets the id and the creation date.
+ * An update replaces both fields (PUT).
+ */
 export interface BoatRequest {
   name: string;
   description: string;
@@ -62,5 +65,13 @@ export class BoatApi {
    */
   create(boat: BoatRequest): Observable<Boat> {
     return this.http.post<Boat>('/api/boats', boat);
+  }
+
+  /**
+   * Replaces a boat's name and description, and returns the updated boat. The backend answers 400 on
+   * invalid values, as for a creation, and 404 when the boat does not exist.
+   */
+  update(id: number, boat: BoatRequest): Observable<Boat> {
+    return this.http.put<Boat>(`/api/boats/${id}`, boat);
   }
 }

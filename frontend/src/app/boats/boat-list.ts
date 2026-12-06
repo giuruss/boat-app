@@ -4,11 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, RouterLink } from '@angular/router';
 import { BehaviorSubject, Observable, catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { BoatApi, BoatPage } from './boat-api';
-
-/** What the list passes to a boat's page, in the browser history: the list page the user was on. */
-export interface FromList {
-  listPage: number;
-}
+import { FromList } from './boat-navigation';
 
 /** What the list shows: one state at a time. */
 type ListState =

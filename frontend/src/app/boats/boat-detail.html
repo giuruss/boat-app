@@ -19,4 +19,11 @@
     <p class="no-description">No description.</p>
   }
   <p class="created">Added {{ current.boat.createdAt | date: 'd MMM y, HH:mm' }}</p>
+
+  <div class="actions">
+    <!-- The list page goes on to the form, and from the form back to this page after saving. -->
+    <a class="button primary" [routerLink]="['/boats', current.boat.id, 'edit']" [state]="fromList">
+      Edit
+    </a>
+  </div>
 }

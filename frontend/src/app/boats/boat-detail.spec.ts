@@ -1,10 +1,16 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { Boat, BoatApi } from './boat-api';
 import { BoatDetail } from './boat-detail';
+
+/** Stands for the edit form, which these tests do not need. */
+@Component({ template: '' })
+class EditFormStub {}
 
 describe('BoatDetail', () => {
   let boatApi: { get: ReturnType<typeof vi.fn> };
@@ -21,7 +27,10 @@ describe('BoatDetail', () => {
     boatApi = { get: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([{ path: 'boats/:id', component: BoatDetail }]),
+        provideRouter([
+          { path: 'boats/:id', component: BoatDetail },
+          { path: 'boats/:id/edit', component: EditFormStub },
+        ]),
         { provide: BoatApi, useValue: boatApi },
       ],
     });
@@ -121,5 +130,30 @@ describe('BoatDetail', () => {
     await harness.fixture.whenStable();
 
     expect(backLink().getAttribute('href')).toBe('/boats?page=3');
+  });
+
+  it('leads to the edit form, passing on the list page the user came from', async () => {
+    boatApi.get.mockReturnValue(of(seaBreeze));
+    await TestBed.inject(Router).navigateByUrl('/boats/12', { state: { listPage: 3 } });
+    await harness.fixture.whenStable();
+
+    const edit = Array.from(element().querySelectorAll('a')).find(
+      (link) => link.textContent?.trim() === 'Edit',
+    ) as HTMLAnchorElement;
+    expect(edit.getAttribute('href')).toBe('/boats/12/edit');
+
+    edit.click();
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/boats/12/edit');
+    expect(TestBed.inject(Location).getState()).toMatchObject({ listPage: 3 });
+  });
+
+  it('offers no Edit link when the boat does not exist', async () => {
+    boatApi.get.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+
+    await open('/boats/12');
+
+    expect(text()).not.toContain('Edit');
   });
 });
