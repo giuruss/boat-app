@@ -51,7 +51,7 @@ export class BoatForm {
   protected readonly editing = this.idParameter !== null;
   /** The boat being edited, or null when the id in the URL cannot be a boat's (or when creating). */
   protected readonly boatId = this.editing ? boatIdFrom(this.idParameter) : null;
-  /** The list page the user came from, passed on to the boat's page after saving or cancelling. */
+  /** The list page and search the user came from, passed on to the boat's page after saving or cancelling. */
   protected readonly fromList = readFromList(inject(Location));
 
   protected readonly loadState = signal<LoadState>(this.editing ? 'loading' : 'ready');

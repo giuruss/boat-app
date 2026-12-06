@@ -295,6 +295,17 @@ describe('BoatList', () => {
       expect(link('Next')?.getAttribute('href')).toBe('/boats?page=3&q=sea');
     });
 
+    it("passes the list's page and search to the boat's page", async () => {
+      boatApi.list.mockReturnValue(of(page([boat(12, 'Sea Breeze')], 1, 11)));
+      await open('/boats?q=sea&page=2');
+
+      (element().querySelector('a.boat') as HTMLAnchorElement).click();
+      await harness.fixture.whenStable();
+
+      expect(url()).toBe('/boats/12');
+      expect(TestBed.inject(Location).getState()).toMatchObject({ listPage: 2, search: 'sea' });
+    });
+
     it('says when no boat matches the search', async () => {
       boatApi.list.mockReturnValue(of(page([], 0, 0)));
 

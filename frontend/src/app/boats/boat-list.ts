@@ -5,7 +5,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { BehaviorSubject, Observable, catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { BoatApi, BoatPage } from './boat-api';
-import { FromList } from './boat-navigation';
+import { FromList, listQueryParams } from './boat-navigation';
 
 /** What the list shows: one state at a time. */
 type ListState =
@@ -102,17 +102,17 @@ export class BoatList {
     return `Search must be at most ${SEARCH_MAX_LENGTH} characters.`;
   }
 
-  /** Kept in the browser history with the link to a boat, so that its page can lead back here. */
+  /**
+   * Kept in the browser history with the link to a boat, so that its page can lead back here, to the
+   * same page and search.
+   */
   protected fromList(): FromList {
-    return { listPage: this.page() };
+    return { listPage: this.page(), search: this.search() };
   }
 
-  /**
-   * The query parameters of a page's link, keeping the search: no page number for the first page, so
-   * that its address is /boats, and no q without a search.
-   */
+  /** The query parameters of a page's link, keeping the search. */
   protected linkTo(page: number): Params {
-    return { page: page > 1 ? page : null, q: this.search() || null };
+    return listQueryParams({ listPage: page, search: this.search() });
   }
 
   private load(page: number, search: string): Observable<ListState> {

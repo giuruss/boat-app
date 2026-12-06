@@ -7,6 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { Boat, BoatApi } from './boat-api';
 import { BoatForm } from './boat-form';
+import { FromList } from './boat-navigation';
 
 /** Stands for the boat's page, which these tests do not need. */
 @Component({ template: '' })
@@ -226,7 +227,7 @@ describe('BoatForm', () => {
   });
 
   describe('editing a boat', () => {
-    async function open(url: string, state?: { listPage: number }): Promise<void> {
+    async function open(url: string, state?: FromList): Promise<void> {
       await TestBed.inject(Router).navigateByUrl(url, { state });
       await harness.fixture.whenStable();
     }
@@ -290,10 +291,10 @@ describe('BoatForm', () => {
       expect(field('name').value).toBe('Sea Breeze');
     });
 
-    it("updates the boat, then shows its page in the form's place, with the list page", async () => {
+    it("updates the boat, then shows its page in the form's place, with the list page and search", async () => {
       boatApi.get.mockReturnValue(of(created));
       boatApi.update.mockReturnValue(of({ ...created, name: 'Blue Whale' }));
-      await open('/boats/12/edit', { listPage: 3 });
+      await open('/boats/12/edit', { listPage: 3, search: 'sea' });
       await type('name', 'Blue Whale');
 
       const replaceState = vi.spyOn(TestBed.inject(Location), 'replaceState');
@@ -306,7 +307,7 @@ describe('BoatForm', () => {
       expect(boatApi.create).not.toHaveBeenCalled();
       expect(TestBed.inject(Router).url).toBe('/boats/12');
       expect(replaceState).toHaveBeenCalled();
-      expect(TestBed.inject(Location).getState()).toMatchObject({ listPage: 3 });
+      expect(TestBed.inject(Location).getState()).toMatchObject({ listPage: 3, search: 'sea' });
     });
 
     it('checks the values as when adding a boat', async () => {
@@ -343,6 +344,20 @@ describe('BoatForm', () => {
       );
 
       expect(cancel?.getAttribute('href')).toBe('/boats/12');
+    });
+
+    it("cancels back to the boat's page, passing on the list page and search", async () => {
+      boatApi.get.mockReturnValue(of(created));
+      await open('/boats/12/edit', { listPage: 3, search: 'sea' });
+
+      const cancel = Array.from(element().querySelectorAll('a')).find(
+        (link) => link.textContent?.trim() === 'Cancel',
+      ) as HTMLAnchorElement;
+      cancel.click();
+      await harness.fixture.whenStable();
+
+      expect(TestBed.inject(Router).url).toBe('/boats/12');
+      expect(TestBed.inject(Location).getState()).toMatchObject({ listPage: 3, search: 'sea' });
     });
   });
 });

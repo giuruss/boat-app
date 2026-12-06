@@ -6,7 +6,7 @@ import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { BehaviorSubject, Observable, catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { Confirmation } from '../shared/confirmation';
 import { Boat, BoatApi } from './boat-api';
-import { boatIdFrom, readFromList } from './boat-navigation';
+import { boatIdFrom, listQueryParams, readFromList } from './boat-navigation';
 
 /** What the page shows: one state at a time. */
 type DetailState =
@@ -30,15 +30,14 @@ export class BoatDetail {
 
   protected readonly state = signal<DetailState>({ status: 'loading' });
 
-  /** The list page the user came from, passed on to the form by the Edit link. */
+  /** The list page and search the user came from, passed on to the form by the Edit link. */
   protected readonly fromList = readFromList(inject(Location));
 
   /**
-   * The link back to the list leads to the page the user came from. Opened directly, it leads to
-   * page 1.
+   * The link back to the list leads to the page and search the user came from. Opened directly, it
+   * leads to page 1 with no search.
    */
-  protected readonly backToList: Params =
-    this.fromList && this.fromList.listPage > 1 ? { page: this.fromList.listPage } : {};
+  protected readonly backToList: Params = listQueryParams(this.fromList);
 
   /** True while the delete request runs, so that it cannot be sent twice. */
   protected readonly deleting = signal(false);

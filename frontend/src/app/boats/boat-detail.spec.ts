@@ -141,9 +141,22 @@ describe('BoatDetail', () => {
     expect(backLink().getAttribute('href')).toBe('/boats?page=3');
   });
 
-  it('leads to the edit form, passing on the list page the user came from', async () => {
+  it.each([
+    [{ listPage: 3, search: 'sea breeze' }, '/boats?page=3&q=sea%20breeze'],
+    [{ listPage: 1, search: 'sea' }, '/boats?q=sea'],
+    [{ listPage: 1, search: '' }, '/boats'],
+  ])('leads back to the search results the user came from: %o', async (state, href) => {
     boatApi.get.mockReturnValue(of(seaBreeze));
-    await TestBed.inject(Router).navigateByUrl('/boats/12', { state: { listPage: 3 } });
+
+    await TestBed.inject(Router).navigateByUrl('/boats/12', { state });
+    await harness.fixture.whenStable();
+
+    expect(backLink().getAttribute('href')).toBe(href);
+  });
+
+  it('leads to the edit form, passing on the list page and search the user came from', async () => {
+    boatApi.get.mockReturnValue(of(seaBreeze));
+    await TestBed.inject(Router).navigateByUrl('/boats/12', { state: { listPage: 3, search: 'sea' } });
     await harness.fixture.whenStable();
 
     const edit = Array.from(element().querySelectorAll('a')).find(
@@ -155,7 +168,7 @@ describe('BoatDetail', () => {
     await harness.fixture.whenStable();
 
     expect(TestBed.inject(Router).url).toBe('/boats/12/edit');
-    expect(TestBed.inject(Location).getState()).toMatchObject({ listPage: 3 });
+    expect(TestBed.inject(Location).getState()).toMatchObject({ listPage: 3, search: 'sea' });
   });
 
   it('offers no Edit link when the boat does not exist', async () => {
@@ -189,12 +202,12 @@ describe('BoatDetail', () => {
       expect(TestBed.inject(Router).url).toBe('/boats/12');
     });
 
-    it('deletes the boat once confirmed, then shows the list page the user came from', async () => {
+    it('deletes the boat once confirmed, then shows the list page and search the user came from', async () => {
       boatApi.get.mockReturnValue(of(seaBreeze));
       confirmation.ask.mockReturnValue(true);
       const answer = new Subject<void>();
       boatApi.delete.mockReturnValue(answer);
-      await TestBed.inject(Router).navigateByUrl('/boats/12', { state: { listPage: 3 } });
+      await TestBed.inject(Router).navigateByUrl('/boats/12', { state: { listPage: 3, search: 'sea' } });
       await harness.fixture.whenStable();
 
       await clickDelete();
@@ -208,7 +221,7 @@ describe('BoatDetail', () => {
       answer.complete();
       await harness.fixture.whenStable();
 
-      expect(TestBed.inject(Router).url).toBe('/boats?page=3');
+      expect(TestBed.inject(Router).url).toBe('/boats?page=3&q=sea');
       expect(replaceState).toHaveBeenCalled();
     });
 
