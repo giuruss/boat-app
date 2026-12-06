@@ -16,6 +16,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
@@ -23,8 +24,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
  * <p>
  * {@link ResponseEntityExceptionHandler} already handles the errors Spring MVC raises, such as malformed JSON or a
  * wrong parameter type (400), and every {@link org.springframework.web.ErrorResponseException}, such as a boat that
- * does not exist (404). The additions are the list of invalid fields on validation errors, and the 401 and 403
- * answers of the API, which the security configuration hands over to this class.
+ * does not exist (404). The additions are the list of invalid fields or parameters on validation errors, and the 401
+ * and 403 answers of the API, which the security configuration hands over to this class.
  */
 @RestControllerAdvice
 class ApiExceptionHandler extends ResponseEntityExceptionHandler {
@@ -40,11 +41,35 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 			.getFieldErrors()
 			.stream()
 			.map(FieldErrorResponse::of)
-			.sorted(Comparator.comparing(FieldErrorResponse::field).thenComparing(FieldErrorResponse::message))
 			.toList();
 		ProblemDetail body = ex.getBody();
-		body.setProperty("errors", errors);
+		body.setProperty("errors", sorted(errors));
 		return handleExceptionInternal(ex, body, headers, status, request);
+	}
+
+	/**
+	 * The same "errors" list for an invalid request parameter, such as a search text that is too long. The field is
+	 * the parameter's name.
+	 */
+	@Override
+	protected ResponseEntity<Object> handleHandlerMethodValidationException(HandlerMethodValidationException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		List<FieldErrorResponse> errors = ex.getParameterValidationResults()
+			.stream()
+			.flatMap(result -> result.getResolvableErrors()
+				.stream()
+				.map(error -> new FieldErrorResponse(result.getMethodParameter().getParameterName(),
+						error.getDefaultMessage())))
+			.toList();
+		ProblemDetail body = ex.getBody();
+		body.setProperty("errors", sorted(errors));
+		return handleExceptionInternal(ex, body, headers, status, request);
+	}
+
+	private static List<FieldErrorResponse> sorted(List<FieldErrorResponse> errors) {
+		return errors.stream()
+			.sorted(Comparator.comparing(FieldErrorResponse::field).thenComparing(FieldErrorResponse::message))
+			.toList();
 	}
 
 	/**

@@ -3,6 +3,7 @@ package ch.giuruss.boatapp.boat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -62,7 +63,7 @@ class BoatControllerTest {
 	@Test
 	void listReturnsTheStablePageFormat() throws Exception {
 		BoatResponse boat = new BoatResponse(7L, "Sea Breeze", null, Instant.parse("2026-12-04T10:15:30.123456Z"));
-		when(boatService.list(any())).thenReturn(new PageImpl<>(List.of(boat), PageRequest.of(0, 10), 1));
+		when(boatService.list(any(), any())).thenReturn(new PageImpl<>(List.of(boat), PageRequest.of(0, 10), 1));
 
 		mockMvc.perform(get("/api/boats").with(oidcLogin()))
 				.andExpect(status().isOk())
@@ -86,14 +87,53 @@ class BoatControllerTest {
 			/api/boats?size=abc        | 0 | 10
 			""")
 	void pageParametersAreAppliedWithTheirLimits(String url, int expectedPage, int expectedSize) throws Exception {
-		when(boatService.list(any())).thenReturn(Page.empty());
+		when(boatService.list(any(), any())).thenReturn(Page.empty());
 
 		mockMvc.perform(get(url).with(oidcLogin())).andExpect(status().isOk());
 
 		ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-		verify(boatService).list(pageable.capture());
+		verify(boatService).list(isNull(), pageable.capture());
 		assertThat(pageable.getValue().getPageNumber()).isEqualTo(expectedPage);
 		assertThat(pageable.getValue().getPageSize()).isEqualTo(expectedSize);
+	}
+
+	@Test
+	void listPassesTheSearchTextToTheServiceWithThePage() throws Exception {
+		when(boatService.list(any(), any())).thenReturn(Page.empty());
+
+		mockMvc.perform(get("/api/boats").param("q", "sea breeze").param("page", "1").with(oidcLogin()))
+				.andExpect(status().isOk());
+
+		ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+		verify(boatService).list(eq("sea breeze"), pageable.capture());
+		assertThat(pageable.getValue().getPageNumber()).isEqualTo(1);
+	}
+
+	@Test
+	void listAcceptsASearchTextOf100Characters() throws Exception {
+		when(boatService.list(any(), any())).thenReturn(Page.empty());
+
+		mockMvc.perform(get("/api/boats").param("q", "s".repeat(100)).with(oidcLogin())).andExpect(status().isOk());
+
+		verify(boatService).list(eq("s".repeat(100)), any());
+	}
+
+	@Test
+	void listWithASearchTextOver100CharactersIsA400ProblemDetailListingIt() throws Exception {
+		mockMvc.perform(get("/api/boats").param("q", "s".repeat(101)).with(oidcLogin()))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(content().json("""
+						{ "title": "Bad Request", "status": 400, "detail": "Validation failure",
+						  "errors": [ { "field": "q", "message": "Search must be at most 100 characters." } ] }
+						""", JsonCompareMode.STRICT));
+		verifyNoInteractions(boatService);
+	}
+
+	@Test
+	void searchWithoutSessionIsA401() throws Exception {
+		mockMvc.perform(get("/api/boats").param("q", "sea")).andExpect(status().isUnauthorized());
+		verifyNoInteractions(boatService);
 	}
 
 	@Test

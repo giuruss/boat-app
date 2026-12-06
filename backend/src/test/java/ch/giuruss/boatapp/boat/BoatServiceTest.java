@@ -3,6 +3,7 @@ package ch.giuruss.boatapp.boat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -49,7 +50,7 @@ class BoatServiceTest {
 	void listKeepsPageNumberAndSizeButAlwaysUsesTheFixedOrder() {
 		when(boatRepository.findAll(any(Pageable.class))).thenReturn(Page.empty());
 
-		boatService.list(PageRequest.of(2, 5, Sort.by("name")));
+		boatService.list(null, PageRequest.of(2, 5, Sort.by("name")));
 
 		ArgumentCaptor<Pageable> request = ArgumentCaptor.forClass(Pageable.class);
 		verify(boatRepository).findAll(request.capture());
@@ -57,6 +58,34 @@ class BoatServiceTest {
 		assertThat(request.getValue().getPageSize()).isEqualTo(5);
 		assertThat(request.getValue().getSort())
 				.isEqualTo(Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(strings = { "", "   ", "\t\n" })
+	void listWithAMissingOrBlankSearchListsEveryBoat(String search) {
+		when(boatRepository.findAll(any(Pageable.class))).thenReturn(Page.empty());
+
+		boatService.list(search, PageRequest.of(0, 10));
+
+		verify(boatRepository).findAll(any(Pageable.class));
+		verify(boatRepository, never()).findByNameContainingIgnoreCaseOrDescriptionContainingIgnoreCase(any(), any(),
+				any());
+	}
+
+	@Test
+	void listWithASearchLooksForTheTrimmedTextInTheFixedOrder() {
+		when(boatRepository.findByNameContainingIgnoreCaseOrDescriptionContainingIgnoreCase(any(), any(), any()))
+			.thenReturn(Page.empty());
+
+		boatService.list("  sea breeze \t", PageRequest.of(2, 5, Sort.by("name")));
+
+		ArgumentCaptor<Pageable> request = ArgumentCaptor.forClass(Pageable.class);
+		verify(boatRepository).findByNameContainingIgnoreCaseOrDescriptionContainingIgnoreCase(eq("sea breeze"),
+				eq("sea breeze"), request.capture());
+		assertThat(request.getValue())
+				.isEqualTo(PageRequest.of(2, 5, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
+		verify(boatRepository, never()).findAll(any(Pageable.class));
 	}
 
 	@Test
@@ -67,7 +96,7 @@ class BoatServiceTest {
 		Pageable pageable = PageRequest.of(0, 10);
 		when(boatRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(boat), pageable, 1));
 
-		Page<BoatResponse> page = boatService.list(pageable);
+		Page<BoatResponse> page = boatService.list(null, pageable);
 
 		assertThat(page.getContent())
 				.containsExactly(new BoatResponse(7L, "Sea Breeze", "A small sailing boat", createdAt));

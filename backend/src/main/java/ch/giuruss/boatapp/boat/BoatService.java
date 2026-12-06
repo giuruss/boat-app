@@ -29,12 +29,18 @@ class BoatService {
 	}
 
 	/**
-	 * Returns the requested page in the fixed order; any sort requested by the client is ignored.
+	 * Returns the requested page in the fixed order; any sort requested by the client is ignored. With a search text,
+	 * only the boats whose name or description contains it, ignoring case; a missing or blank text means no filter.
 	 */
 	@Transactional(readOnly = true)
-	Page<BoatResponse> list(Pageable pageable) {
+	Page<BoatResponse> list(String search, Pageable pageable) {
 		PageRequest request = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), FIXED_ORDER);
-		return boatRepository.findAll(request).map(BoatResponse::from);
+		if (search == null || search.isBlank()) {
+			return boatRepository.findAll(request).map(BoatResponse::from);
+		}
+		String text = search.strip();
+		return boatRepository.findByNameContainingIgnoreCaseOrDescriptionContainingIgnoreCase(text, text, request)
+			.map(BoatResponse::from);
 	}
 
 	@Transactional(readOnly = true)

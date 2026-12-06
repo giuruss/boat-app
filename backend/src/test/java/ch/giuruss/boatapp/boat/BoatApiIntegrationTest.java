@@ -69,6 +69,19 @@ class BoatApiIntegrationTest {
 	}
 
 	@Test
+	void searchReturnsOnlyTheMatchingBoatsNewestFirst() throws Exception {
+		boatRepository.save(new Boat("Sea Breeze", null, Instant.parse("2026-12-01T08:00:00Z")));
+		boatRepository.save(new Boat("Sunfish", "A small dinghy", Instant.parse("2026-12-02T08:00:00Z")));
+		boatRepository.save(new Boat("Blue Wave", "A fast sea kayak", Instant.parse("2026-12-03T08:00:00Z")));
+
+		mockMvc.perform(get("/api/boats").param("q", " SEA ").with(oidcLogin()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[*].name").value(contains("Blue Wave", "Sea Breeze")))
+				.andExpect(jsonPath("$.page.totalElements").value(2))
+				.andExpect(jsonPath("$.page.totalPages").value(1));
+	}
+
+	@Test
 	void listOfAnEmptyFleetIsAnEmptyPage() throws Exception {
 		mockMvc.perform(get("/api/boats").with(oidcLogin()))
 				.andExpect(status().isOk())

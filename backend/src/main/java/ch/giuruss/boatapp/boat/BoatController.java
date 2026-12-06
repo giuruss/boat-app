@@ -13,11 +13,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
@@ -33,14 +35,19 @@ class BoatController {
 		this.boatService = boatService;
 	}
 
-	// Swagger UI documents only page and size: the API ignores sort, as the order is fixed.
+	// Swagger UI documents q, page and size, but not sort: the API ignores it, as the order is fixed.
 	@GetMapping
 	@Parameter(in = ParameterIn.QUERY, name = "page", description = "Page number, starting from 0.",
 			schema = @Schema(type = "integer", defaultValue = "0", minimum = "0"))
 	@Parameter(in = ParameterIn.QUERY, name = "size", description = "Page size: 10 by default, at most 100.",
 			schema = @Schema(type = "integer", defaultValue = "10", minimum = "1", maximum = "100"))
-	Page<BoatResponse> list(@Parameter(hidden = true) Pageable pageable) {
-		return boatService.list(pageable);
+	Page<BoatResponse> list(
+			@Parameter(description = "Search text: only the boats whose name or description contains it, ignoring "
+					+ "case. Empty means no filter.")
+			@RequestParam(name = "q", required = false)
+			@Size(max = 100, message = "Search must be at most 100 characters.") String q,
+			@Parameter(hidden = true) Pageable pageable) {
+		return boatService.list(q, pageable);
 	}
 
 	@GetMapping("/{id}")
