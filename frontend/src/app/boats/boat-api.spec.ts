@@ -71,4 +71,14 @@ describe('BoatApi', () => {
 
     expect(await updated).toEqual(boat);
   });
+
+  it('deletes a boat', async () => {
+    const deleted = firstValueFrom(boatApi.delete(12), { defaultValue: 'done' });
+
+    const request = http.expectOne('/api/boats/12');
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(await deleted).toBeNull();
+  });
 });

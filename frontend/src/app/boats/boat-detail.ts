@@ -2,8 +2,9 @@ import { DatePipe, Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Params, RouterLink } from '@angular/router';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { BehaviorSubject, Observable, catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
+import { Confirmation } from '../shared/confirmation';
 import { Boat, BoatApi } from './boat-api';
 import { boatIdFrom, readFromList } from './boat-navigation';
 
@@ -24,6 +25,8 @@ type DetailState =
 export class BoatDetail {
   private readonly boatApi = inject(BoatApi);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly confirmation = inject(Confirmation);
 
   protected readonly state = signal<DetailState>({ status: 'loading' });
 
@@ -36,6 +39,10 @@ export class BoatDetail {
    */
   protected readonly backToList: Params =
     this.fromList && this.fromList.listPage > 1 ? { page: this.fromList.listPage } : {};
+
+  /** True while the delete request runs, so that it cannot be sent twice. */
+  protected readonly deleting = signal(false);
+  protected readonly deleteFailed = signal(false);
 
   /** Emits when the user asks to load the boat again, after an error. */
   private readonly retries = new BehaviorSubject<void>(undefined);
@@ -53,6 +60,35 @@ export class BoatDetail {
 
   protected retry(): void {
     this.retries.next();
+  }
+
+  /**
+   * Deletes the boat after the user confirms it, since it cannot be undone (decision record 0012), then
+   * goes back to the list page the user came from. A 404 means the boat is already gone: the result is
+   * the same.
+   */
+  protected delete(boat: Boat): void {
+    if (this.deleting() || !this.confirmation.ask(`Delete "${boat.name}"? This cannot be undone.`)) {
+      return;
+    }
+    this.deleting.set(true);
+    this.deleteFailed.set(false);
+    this.boatApi.delete(boat.id).subscribe({
+      next: () => this.backToTheList(),
+      error: (error: unknown) => {
+        if (error instanceof HttpErrorResponse && error.status === 404) {
+          this.backToTheList();
+          return;
+        }
+        this.deleting.set(false);
+        this.deleteFailed.set(true);
+      },
+    });
+  }
+
+  /** The list replaces the deleted boat's page in the history: Back does not lead to it again. */
+  private backToTheList(): void {
+    this.router.navigate(['/boats'], { queryParams: this.backToList, replaceUrl: true });
   }
 
   private load(id: number | null): Observable<DetailState> {

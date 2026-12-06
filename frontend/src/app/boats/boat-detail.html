@@ -20,10 +20,17 @@
   }
   <p class="created">Added {{ current.boat.createdAt | date: 'd MMM y, HH:mm' }}</p>
 
+  @if (deleteFailed()) {
+    <p class="alert" role="alert">The boat could not be deleted. Please try again later.</p>
+  }
+
   <div class="actions">
     <!-- The list page goes on to the form, and from the form back to this page after saving. -->
     <a class="button primary" [routerLink]="['/boats', current.boat.id, 'edit']" [state]="fromList">
       Edit
     </a>
+    <button type="button" class="delete" [disabled]="deleting()" (click)="delete(current.boat)">
+      {{ deleting() ? 'Deleting…' : 'Delete' }}
+    </button>
   </div>
 }

@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, of, throwError } from 'rxjs';
+import { Confirmation } from '../shared/confirmation';
 import { Boat, BoatApi } from './boat-api';
 import { BoatDetail } from './boat-detail';
 
@@ -12,8 +13,13 @@ import { BoatDetail } from './boat-detail';
 @Component({ template: '' })
 class EditFormStub {}
 
+/** Stands for the list, where the app goes after deleting. */
+@Component({ template: '' })
+class BoatListStub {}
+
 describe('BoatDetail', () => {
-  let boatApi: { get: ReturnType<typeof vi.fn> };
+  let boatApi: { get: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn> };
+  let confirmation: { ask: ReturnType<typeof vi.fn> };
   let harness: RouterTestingHarness;
 
   const seaBreeze: Boat = {
@@ -24,14 +30,17 @@ describe('BoatDetail', () => {
   };
 
   beforeEach(async () => {
-    boatApi = { get: vi.fn() };
+    boatApi = { get: vi.fn(), delete: vi.fn() };
+    confirmation = { ask: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
+          { path: 'boats', component: BoatListStub },
           { path: 'boats/:id', component: BoatDetail },
           { path: 'boats/:id/edit', component: EditFormStub },
         ]),
         { provide: BoatApi, useValue: boatApi },
+        { provide: Confirmation, useValue: confirmation },
       ],
     });
     harness = await RouterTestingHarness.create();
@@ -155,5 +164,77 @@ describe('BoatDetail', () => {
     await open('/boats/12');
 
     expect(text()).not.toContain('Edit');
+    expect(text()).not.toContain('Delete');
+  });
+
+  describe('deleting', () => {
+    function deleteButton(): HTMLButtonElement {
+      return element().querySelector('button.delete') as HTMLButtonElement;
+    }
+
+    async function clickDelete(): Promise<void> {
+      deleteButton().click();
+      await harness.fixture.whenStable();
+    }
+
+    it('asks for confirmation, and deletes nothing when the user cancels', async () => {
+      boatApi.get.mockReturnValue(of(seaBreeze));
+      confirmation.ask.mockReturnValue(false);
+      await open('/boats/12');
+
+      await clickDelete();
+
+      expect(confirmation.ask).toHaveBeenCalledWith('Delete "Sea Breeze"? This cannot be undone.');
+      expect(boatApi.delete).not.toHaveBeenCalled();
+      expect(TestBed.inject(Router).url).toBe('/boats/12');
+    });
+
+    it('deletes the boat once confirmed, then shows the list page the user came from', async () => {
+      boatApi.get.mockReturnValue(of(seaBreeze));
+      confirmation.ask.mockReturnValue(true);
+      const answer = new Subject<void>();
+      boatApi.delete.mockReturnValue(answer);
+      await TestBed.inject(Router).navigateByUrl('/boats/12', { state: { listPage: 3 } });
+      await harness.fixture.whenStable();
+
+      await clickDelete();
+
+      expect(boatApi.delete).toHaveBeenCalledWith(12);
+      expect(deleteButton().textContent?.trim()).toBe('Deleting…');
+      expect(deleteButton().disabled).toBe(true);
+
+      const replaceState = vi.spyOn(TestBed.inject(Location), 'replaceState');
+      answer.next();
+      answer.complete();
+      await harness.fixture.whenStable();
+
+      expect(TestBed.inject(Router).url).toBe('/boats?page=3');
+      expect(replaceState).toHaveBeenCalled();
+    });
+
+    it('shows the list when the boat was already deleted (404)', async () => {
+      boatApi.get.mockReturnValue(of(seaBreeze));
+      confirmation.ask.mockReturnValue(true);
+      boatApi.delete.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await open('/boats/12');
+
+      await clickDelete();
+
+      expect(TestBed.inject(Router).url).toBe('/boats');
+    });
+
+    it('shows an error when the boat cannot be deleted, and lets the user try again', async () => {
+      boatApi.get.mockReturnValue(of(seaBreeze));
+      confirmation.ask.mockReturnValue(true);
+      boatApi.delete.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      await open('/boats/12');
+
+      await clickDelete();
+
+      expect(text()).toContain('The boat could not be deleted. Please try again later.');
+      expect(TestBed.inject(Router).url).toBe('/boats/12');
+      expect(deleteButton().disabled).toBe(false);
+      expect(deleteButton().textContent?.trim()).toBe('Delete');
+    });
   });
 });

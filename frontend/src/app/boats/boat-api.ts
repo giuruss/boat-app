@@ -74,4 +74,9 @@ export class BoatApi {
   update(id: number, boat: BoatRequest): Observable<Boat> {
     return this.http.put<Boat>(`/api/boats/${id}`, boat);
   }
+
+  /** Deletes a boat. The backend answers 204 No Content, or 404 when the boat does not exist. */
+  delete(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/boats/${id}`);
+  }
 }
