@@ -11,6 +11,36 @@
   margin: 0;
 }
 
+/* The label above, then the field and Search on one row, also on a phone: the field takes the room left. */
+.search {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+
+.search-row {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.search-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.search-row button {
+  flex-shrink: 0;
+}
+
+.clear {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+}
+
 .boats {
   list-style: none;
   margin: 0;

@@ -32,6 +32,21 @@ describe('BoatApi', () => {
     expect(await list).toEqual(page);
   });
 
+  it('sends the search text as q, with the page number', async () => {
+    const list = firstValueFrom(boatApi.list(0, 'sea breeze'));
+
+    const request = http.expectOne((candidate) => candidate.url === '/api/boats');
+    expect(request.request.params.get('page')).toBe('0');
+    expect(request.request.params.get('q')).toBe('sea breeze');
+    const page: BoatPage = {
+      content: [],
+      page: { size: 10, number: 0, totalElements: 0, totalPages: 0 },
+    };
+    request.flush(page);
+
+    expect(await list).toEqual(page);
+  });
+
   it('reads one boat', async () => {
     const read = firstValueFrom(boatApi.get(12));
 

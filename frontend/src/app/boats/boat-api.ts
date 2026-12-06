@@ -48,10 +48,15 @@ export class BoatApi {
 
   /**
    * One page of boats, newest first. Pages are counted from 0, as in the API; the page size is the
-   * backend's default (10).
+   * backend's default (10). With a search text, only the boats whose name or description contains it
+   * (decision record 0013); without one, the request has no q parameter.
    */
-  list(page: number): Observable<BoatPage> {
-    return this.http.get<BoatPage>('/api/boats', { params: { page } });
+  list(page: number, search = ''): Observable<BoatPage> {
+    const params: Record<string, string | number> = { page };
+    if (search) {
+      params['q'] = search;
+    }
+    return this.http.get<BoatPage>('/api/boats', { params });
   }
 
   /** One boat. The backend answers 404 when it does not exist. */

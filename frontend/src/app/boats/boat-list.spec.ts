@@ -70,7 +70,7 @@ describe('BoatList', () => {
     answer.next(page([boat(2, 'Sea Breeze', 'A fast sloop'), boat(1, 'Blue Whale')], 0, 2));
     await harness.fixture.whenStable();
 
-    expect(boatApi.list).toHaveBeenCalledWith(0);
+    expect(boatApi.list).toHaveBeenCalledWith(0, '');
     expect(text()).not.toContain('Loading…');
     const names = Array.from(element().querySelectorAll('.boat .name')).map((name) =>
       name.textContent?.trim(),
@@ -84,7 +84,7 @@ describe('BoatList', () => {
 
     await open('/boats?page=2');
 
-    expect(boatApi.list).toHaveBeenCalledWith(1);
+    expect(boatApi.list).toHaveBeenCalledWith(1, '');
     expect(text()).toContain('Page 2 of 2');
   });
 
@@ -93,7 +93,7 @@ describe('BoatList', () => {
 
     await open(`/boats?page=${value}`);
 
-    expect(boatApi.list).toHaveBeenCalledWith(0);
+    expect(boatApi.list).toHaveBeenCalledWith(0, '');
   });
 
   it('links to the previous and next pages, the first one without a page number', async () => {
@@ -155,7 +155,7 @@ describe('BoatList', () => {
     boatApi.list.mockReturnValueOnce(of(page([boat(1, 'Blue Whale')], 1, 11)));
     await open('/boats?page=2');
 
-    expect(boatApi.list).toHaveBeenLastCalledWith(1);
+    expect(boatApi.list).toHaveBeenLastCalledWith(1, '');
     expect(text()).toContain('Blue Whale');
     expect(text()).not.toContain('Sea Breeze');
   });
@@ -188,8 +188,128 @@ describe('BoatList', () => {
     await harness.fixture.whenStable();
 
     expect(boatApi.list).toHaveBeenCalledTimes(2);
-    expect(boatApi.list).toHaveBeenLastCalledWith(1);
+    expect(boatApi.list).toHaveBeenLastCalledWith(1, '');
     expect(text()).toContain('Blue Whale');
     expect(text()).not.toContain('could not be loaded');
+  });
+
+  describe('search', () => {
+    function searchField(): HTMLInputElement {
+      return element().querySelector('#search') as HTMLInputElement;
+    }
+
+    async function searchFor(value: string): Promise<void> {
+      searchField().value = value;
+      searchField().dispatchEvent(new Event('input'));
+      (element().querySelector('.search button') as HTMLButtonElement).click();
+      await harness.fixture.whenStable();
+    }
+
+    function url(): string {
+      return TestBed.inject(Router).url;
+    }
+
+    it('reads the search from the URL, sends it to the API and shows it in the field', async () => {
+      boatApi.list.mockReturnValue(of(page([boat(1, 'Sea Breeze')], 1, 11)));
+
+      await open('/boats?q=sea&page=2');
+
+      expect(boatApi.list).toHaveBeenCalledWith(1, 'sea');
+      expect(searchField().value).toBe('sea');
+      expect(link('Clear search')?.getAttribute('href')).toBe('/boats');
+    });
+
+    it('offers no Clear search link without a search', async () => {
+      boatApi.list.mockReturnValue(of(page([boat(1, 'Sea Breeze')], 0, 1)));
+
+      await open('/boats');
+
+      expect(searchField().value).toBe('');
+      expect(link('Clear search')).toBeUndefined();
+    });
+
+    it('searches for the trimmed text on submit, from the first page', async () => {
+      boatApi.list.mockReturnValue(of(page([boat(1, 'Sea Breeze')], 2, 21)));
+      await open('/boats?page=3');
+
+      boatApi.list.mockReturnValue(of(page([boat(1, 'Sea Breeze')], 0, 1)));
+      await searchFor('  sea breeze ');
+
+      expect(url()).toBe('/boats?q=sea%20breeze');
+      expect(boatApi.list).toHaveBeenLastCalledWith(0, 'sea breeze');
+    });
+
+    it('does not search while typing', async () => {
+      boatApi.list.mockReturnValue(of(page([boat(1, 'Sea Breeze')], 0, 1)));
+      await open('/boats');
+
+      searchField().value = 'sea';
+      searchField().dispatchEvent(new Event('input'));
+      await harness.fixture.whenStable();
+
+      expect(boatApi.list).toHaveBeenCalledOnce();
+      expect(url()).toBe('/boats');
+    });
+
+    it('removes the search when a blank text is submitted', async () => {
+      boatApi.list.mockReturnValue(of(page([boat(1, 'Sea Breeze')], 1, 11)));
+      await open('/boats?q=sea&page=2');
+
+      await searchFor('   ');
+
+      expect(url()).toBe('/boats');
+      expect(boatApi.list).toHaveBeenLastCalledWith(0, '');
+    });
+
+    it('shows a message and sends nothing when the text is over 100 characters', async () => {
+      boatApi.list.mockReturnValue(of(page([boat(1, 'Sea Breeze')], 0, 1)));
+      await open('/boats');
+
+      await searchFor('s'.repeat(101));
+
+      expect(url()).toBe('/boats');
+      expect(boatApi.list).toHaveBeenCalledOnce();
+      expect(element().querySelector('#search-error')?.textContent).toBe(
+        'Search must be at most 100 characters.',
+      );
+      expect(searchField().getAttribute('aria-invalid')).toBe('true');
+      expect(searchField().getAttribute('aria-describedby')).toBe('search-error');
+    });
+
+    it('accepts a text of 100 characters', async () => {
+      boatApi.list.mockReturnValue(of(page([boat(1, 'Sea Breeze')], 0, 1)));
+      await open('/boats');
+
+      await searchFor('s'.repeat(100));
+
+      expect(url()).toBe(`/boats?q=${'s'.repeat(100)}`);
+      expect(element().querySelector('#search-error')).toBeNull();
+    });
+
+    it('keeps the search in the page links', async () => {
+      boatApi.list.mockReturnValue(of(page([boat(11, 'Sea Breeze')], 1, 25)));
+
+      await open('/boats?q=sea&page=2');
+
+      expect(link('Previous')?.getAttribute('href')).toBe('/boats?q=sea');
+      expect(link('Next')?.getAttribute('href')).toBe('/boats?page=3&q=sea');
+    });
+
+    it('says when no boat matches the search', async () => {
+      boatApi.list.mockReturnValue(of(page([], 0, 0)));
+
+      await open('/boats?q=sail');
+
+      expect(text()).toContain('No boats match "sail".');
+      expect(text()).not.toContain('No boats yet.');
+    });
+
+    it('keeps the search in the link to the first page when the page is past the last one', async () => {
+      boatApi.list.mockReturnValue(of(page([], 6, 25)));
+
+      await open('/boats?q=sea&page=7');
+
+      expect(link('Go to the first page')?.getAttribute('href')).toBe('/boats?q=sea');
+    });
   });
 });

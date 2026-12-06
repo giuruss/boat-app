@@ -82,6 +82,38 @@ button,
   background: var(--color-primary);
 }
 
+/* Form fields, shared by the boat form and the list's search. */
+label {
+  font-weight: 600;
+}
+
+input,
+textarea {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  /* At least 16px: below that, iOS zooms into the field on focus. */
+  font: inherit;
+  font-size: max(1rem, 16px);
+  color: inherit;
+  /* The page's own background rather than the browser's, so that the checked contrast holds. */
+  background: var(--color-background);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius);
+}
+
+input {
+  min-height: var(--touch-target);
+}
+
+[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+.field-error {
+  margin: 0;
+  color: var(--color-error);
+}
+
 button:disabled {
   opacity: 0.6;
   cursor: not-allowed;

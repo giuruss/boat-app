@@ -3,6 +3,29 @@
   <a class="button primary" routerLink="/boats/new">Add a boat</a>
 </div>
 
+<form class="search" role="search" [formGroup]="searchForm" (ngSubmit)="submitSearch()">
+  @let error = searchError();
+  <label for="search">Search by name or description</label>
+  <div class="search-row">
+    <input
+      id="search"
+      type="search"
+      formControlName="q"
+      autocomplete="off"
+      enterkeyhint="search"
+      [attr.aria-invalid]="error ? true : null"
+      [attr.aria-describedby]="error ? 'search-error' : null"
+    />
+    <button type="submit">Search</button>
+  </div>
+  @if (error) {
+    <p id="search-error" class="field-error" role="alert">{{ error }}</p>
+  }
+  @if (search()) {
+    <a class="clear" routerLink="/boats">Clear search</a>
+  }
+</form>
+
 @let current = state();
 @if (current.status === 'loading') {
   <p role="status">Loading…</p>
@@ -12,11 +35,15 @@
     <button type="button" (click)="retry()">Try again</button>
   </div>
 } @else if (current.boats.page.totalElements === 0) {
-  <p>No boats yet.</p>
+  @if (search()) {
+    <p>No boats match "{{ search() }}".</p>
+  } @else {
+    <p>No boats yet.</p>
+  }
 } @else if (current.boats.content.length === 0) {
   <!-- A page past the last one, for example after boats were deleted. -->
   <p>This page is empty.</p>
-  <a routerLink="/boats">Go to the first page</a>
+  <a routerLink="/boats" [queryParams]="linkTo(1)">Go to the first page</a>
 } @else {
   <ul class="boats">
     @for (boat of current.boats.content; track boat.id) {
