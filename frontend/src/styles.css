@@ -1,15 +1,35 @@
 /* Styles shared by every page. Each component adds its own styles, which apply to it alone. */
 
 :root {
+  /* The browser's own parts, such as form fields, scrollbars and the confirmation dialog, follow
+     the operating system's light or dark setting too. */
+  color-scheme: light dark;
+  --color-background: #fff;
   --color-text: #1a1a1a;
   --color-muted: #5f6368;
   --color-border: #d0d4d9;
   --color-primary: #0b5cad;
+  /* The text on a primary button. */
+  --color-on-primary: #fff;
   --color-error: #b00020;
   --color-error-background: #fdecee;
   --radius: 0.375rem;
   /* The smallest height of a button or link that a finger can hit easily. */
   --touch-target: 2.75rem;
+}
+
+/* Dark mode, when the operating system asks for it: only the colours change. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-background: #121417;
+    --color-text: #e8eaed;
+    --color-muted: #9aa0a6;
+    --color-border: #6b7178;
+    --color-primary: #8ab4f8;
+    --color-on-primary: #121417;
+    --color-error: #f28b82;
+    --color-error-background: #3b1d1d;
+  }
 }
 
 *,
@@ -23,6 +43,7 @@ body {
   font-family: system-ui, sans-serif;
   line-height: 1.5;
   color: var(--color-text);
+  background: var(--color-background);
 }
 
 h1 {
@@ -45,7 +66,7 @@ button,
   font: inherit;
   color: var(--color-primary);
   text-decoration: none;
-  background: #fff;
+  background: var(--color-background);
   border: 1px solid var(--color-primary);
   border-radius: var(--radius);
   cursor: pointer;
@@ -53,7 +74,7 @@ button,
 
 /* The main action of a page, such as Save. */
 .primary {
-  color: #fff;
+  color: var(--color-on-primary);
   background: var(--color-primary);
 }
 
