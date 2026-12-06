@@ -1,0 +1,67 @@
+.boats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.boat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  /* A long name or description without spaces still wraps on a phone. */
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font-weight: 600;
+}
+
+/* At most two lines of description in the list: the full text is on the boat's page. */
+.description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.created {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+/* Previous on the left, the position in the middle, Next on the right, even when one link is missing. */
+.pager {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.pager a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  padding: 0 0.5rem;
+}
+
+.previous {
+  grid-column: 1;
+  justify-self: start;
+}
+
+.position {
+  grid-column: 2;
+}
+
+.next {
+  grid-column: 3;
+  justify-self: end;
+}

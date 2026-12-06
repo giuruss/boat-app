@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable } from 'rxjs';
 
 /** A boat, as the backend sends it (decision record 0007). */
 export interface Boat {
@@ -16,6 +16,7 @@ export interface BoatPage {
   content: Boat[];
   page: {
     size: number;
+    /** Counted from 0. */
     number: number;
     totalElements: number;
     totalPages: number;
@@ -30,15 +31,11 @@ export interface BoatPage {
 export class BoatApi {
   private readonly http = inject(HttpClient);
 
-  /** The number of boats in the fleet: a page of one boat is enough to read the total. */
-  count(): Observable<number> {
-    return this.http
-      .get<BoatPage>('/api/boats', { params: { size: 1 } })
-      .pipe(map((page) => page.page.totalElements));
-  }
-
-  /** Temporary, for the minimal page: creates a boat, to check that requests that change data work. */
-  addTestBoat(): Observable<Boat> {
-    return this.http.post<Boat>('/api/boats', { name: 'Test boat' });
+  /**
+   * One page of boats, newest first. Pages are counted from 0, as in the API; the page size is the
+   * backend's default (10).
+   */
+  list(page: number): Observable<BoatPage> {
+    return this.http.get<BoatPage>('/api/boats', { params: { page } });
   }
 }

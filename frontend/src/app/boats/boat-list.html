@@ -1,0 +1,41 @@
+<h1>Boats</h1>
+
+@let current = state();
+@if (current.status === 'loading') {
+  <p role="status">Loading…</p>
+} @else if (current.status === 'error') {
+  <div class="alert" role="alert">
+    <p>The boats could not be loaded. Please try again later.</p>
+    <button type="button" (click)="retry()">Try again</button>
+  </div>
+} @else if (current.boats.page.totalElements === 0) {
+  <p>No boats yet.</p>
+} @else if (current.boats.content.length === 0) {
+  <!-- A page past the last one, for example after boats were deleted. -->
+  <p>This page is empty.</p>
+  <a routerLink="/boats">Go to the first page</a>
+} @else {
+  <ul class="boats">
+    @for (boat of current.boats.content; track boat.id) {
+      <li class="boat">
+        <span class="name">{{ boat.name }}</span>
+        @if (boat.description) {
+          <span class="description">{{ boat.description }}</span>
+        }
+        <span class="created">Added {{ boat.createdAt | date: 'd MMM y, HH:mm' }}</span>
+      </li>
+    }
+  </ul>
+
+  @if (current.boats.page.totalPages > 1) {
+    <nav class="pager" aria-label="Pages">
+      @if (page() > 1) {
+        <a class="previous" routerLink="/boats" [queryParams]="linkTo(page() - 1)">Previous</a>
+      }
+      <span class="position">Page {{ page() }} of {{ current.boats.page.totalPages }}</span>
+      @if (page() < current.boats.page.totalPages) {
+        <a class="next" routerLink="/boats" [queryParams]="linkTo(page() + 1)">Next</a>
+      }
+    </nav>
+  }
+}
