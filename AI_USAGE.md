@@ -64,7 +64,7 @@ Refusing an inspection of the Spring Boot jars, and asking for a test that can p
   - correcting an inaccurate claim that React and Vue need a library for HTTP calls (the browser provides `fetch`);
   - adding real drawbacks to 0001 and 0003;
   - removing a sentence from 0006 that would have become obsolete.
-- Claude Code itself removed phrases from its drafts that were not backed by my recorded decisions.
+- Claude Code itself removed phrases from its drafts that were not backed by my recorded decisions. At commit 5 of step 4, it removed its own comment claiming that a reload keeps the list page, since no test covered it, and turned it into a browser check, which I then confirmed.
 - I ran `docker build`, `docker compose up` and the tests myself before each commit that changed the build or the code, and checked the CI log on GitHub.
 - The README first said the API was reachable on port 8080, while the backend had no endpoint yet: corrected to say the backend is temporarily published there.
 - I asked for `permissions: contents: read` in the CI workflow, so its token can only read the repository.
@@ -77,12 +77,14 @@ Refusing an inspection of the Spring Boot jars, and asking for a test that can p
   - I refused loosening an assertion to `is3xxRedirection()`, which accepts any redirection, and had the exact status asserted (`isSeeOther()`) once a failed run showed 303.
   - The logout for the Angular app was written test first: before the backend changed, one test showed that a form with the raw CSRF cookie value is refused (403), and the new logout test failed (302 instead of 200).
   - Swagger UI's CSRF test was run before the setting existed, to see it fail, then with the setting, to see it pass.
+  - Before letting Claude Code change SecurityConfiguration, I asked it to run the new tests without the fix and show me which ones failed, and on which line: a test that never fails proves nothing. Only the test with an API address opened in the browser failed, so the bug did not come from Angular's calls, as the plan had assumed. I did the same at commit 6 of step 4: Claude Code noted it had not checked that the history test could fail, so I had it remove replaceUrl, saw the test fail, then had it put back.
 - Diagnosis on evidence:
   - A filter was added to send the CSRF cookie, on a wrong diagnosis (the real cause of the missing cookie was test order). It was removed after an experiment showed that Spring's CSRF setup for single-page applications (`csrf().spa()`) already sends it.
   - Failing tests were corrected only on evidence, never weakened: one assumed an absolute `Location` header instead of a relative one, another a behaviour Spring does not have (it redirects only requests that ask for a page, so the test now sends `Accept: text/html`, with the same expected redirection).
   - The first CI run of the new smoke test failed. The cause (`read` returns 1 without a final newline, under `bash -e`) was reproduced before the fix, and the fixed step was run locally before pushing.
   - While diagnosing Keycloak's own account page, which the Boat App does not use, I refused the search for and installation of a headless browser, read the browser console myself (two 401 on Keycloak's account API), then stopped the investigation and checked the real login flow instead: the authorization address of the application's client returned a code and the expected issuer.
   - While planning the Angular page, Claude Code found that the planned logout form could not work with `csrf().spa()` (in a form field, Spring expects a masked CSRF token, which Angular never has). Of the two options it presented, I chose a JSON answer for Angular, built as its own backend commit before the Angular one. I then had the claim that Angular never sees a token nuanced, since the ID token travels through the browser at logout: see [decision record 0011](docs/decisions/0011-logout-from-the-angular-app.md).
+  - Claude Code wrote, in a code comment and in its summary, that Back returns to where the user was. My browser check showed it returns to the right page, but at the top. I had the comment corrected rather than add code for it.
 - Control over what Claude Code runs:
   - I refused an in-place edit of the test files with `perl` from the shell, and asked for every change through the file edit tool, so that I see each diff before it is applied.
   - When Claude Code kept inspecting library sources (six commands in a row), I stopped it and asked it to write the code and let the tests decide.
