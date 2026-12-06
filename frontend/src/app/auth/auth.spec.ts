@@ -31,6 +31,16 @@ describe('Auth', () => {
     expect(navigation.goTo).toHaveBeenCalledWith(LOGIN_URL);
   });
 
+  it('asks the backend who is logged in', async () => {
+    const user = firstValueFrom(auth.currentUser());
+
+    const request = http.expectOne('/api/me');
+    expect(request.request.method).toBe('GET');
+    request.flush({ username: 'alice' });
+
+    expect(await user).toEqual({ username: 'alice' });
+  });
+
   it('logs out in the backend, then sends the browser to Keycloak logout address', async () => {
     const done = firstValueFrom(auth.logout());
 

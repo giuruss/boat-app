@@ -67,6 +67,19 @@ button:disabled {
   outline-offset: 2px;
 }
 
+/* Read by screen readers, but not shown. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .alert {
   padding: 0.75rem 1rem;
   color: var(--color-error);

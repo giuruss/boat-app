@@ -1,14 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Observable, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { App } from './app';
 import { Auth } from './auth/auth';
 
 describe('App', () => {
-  let auth: { logout: ReturnType<typeof vi.fn> };
+  let auth: { logout: ReturnType<typeof vi.fn>; currentUser: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
-    auth = { logout: vi.fn() };
+    auth = { logout: vi.fn(), currentUser: vi.fn().mockReturnValue(of({ username: 'alice' })) };
     TestBed.configureTestingModule({
       imports: [App],
       providers: [provideRouter([]), { provide: Auth, useValue: auth }],
@@ -35,6 +35,33 @@ describe('App', () => {
     const name = element(fixture).querySelector('header a') as HTMLAnchorElement;
     expect(name.textContent?.trim()).toBe('Boat App');
     expect(name.getAttribute('href')).toBe('/boats');
+  });
+
+  it("shows the logged-in user's name, also for screen readers", async () => {
+    const fixture = await render();
+
+    const username = element(fixture).querySelector('header .username') as HTMLElement;
+    expect(username.textContent?.trim()).toBe('Logged in as alice');
+    expect(username.getAttribute('title')).toBe('Logged in as alice');
+    expect(username.querySelector('.visually-hidden')?.textContent).toBe('Logged in as ');
+  });
+
+  it('shows no name until the backend answers', async () => {
+    auth.currentUser.mockReturnValue(new Subject());
+
+    const fixture = await render();
+
+    expect(element(fixture).querySelector('header .username')).toBeNull();
+  });
+
+  it('shows no name and no error when the name cannot be loaded', async () => {
+    auth.currentUser.mockReturnValue(throwError(() => new Error('down')));
+
+    const fixture = await render();
+
+    expect(element(fixture).querySelector('header .username')).toBeNull();
+    expect(element(fixture).querySelector('.alert')).toBeNull();
+    expect(logoutButton(fixture).disabled).toBe(false);
   });
 
   it('logs out, and keeps the button disabled while the browser leaves', async () => {

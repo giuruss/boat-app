@@ -1,7 +1,15 @@
 <header>
   <div class="bar">
     <a class="app-name" routerLink="/boats">Boat App</a>
-    <button type="button" (click)="logout()" [disabled]="loggingOut()">Log out</button>
+    <div class="user">
+      @if (username(); as name) {
+        <!-- The full name in a tooltip, since a long one is cut on a phone. -->
+        <span class="username" [title]="'Logged in as ' + name">
+          <span class="visually-hidden">Logged in as </span>{{ name }}
+        </span>
+      }
+      <button type="button" (click)="logout()" [disabled]="loggingOut()">Log out</button>
+    </div>
   </div>
 </header>
 

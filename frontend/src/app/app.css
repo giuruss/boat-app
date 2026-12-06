@@ -19,10 +19,31 @@ header {
 }
 
 .app-name {
+  flex-shrink: 0;
   font-size: 1.25rem;
   font-weight: 600;
   color: inherit;
   text-decoration: none;
+}
+
+/* The user's name and Log out, on the right. min-width: 0 lets a long name shrink instead of
+   pushing the button off a phone's screen. */
+.user {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.username {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-muted);
+}
+
+.user button {
+  flex-shrink: 0;
 }
 
 main {

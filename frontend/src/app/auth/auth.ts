@@ -6,8 +6,13 @@ import { BrowserNavigation } from './browser-navigation';
 /** The backend's login address: it redirects the browser to Keycloak's login page. */
 export const LOGIN_URL = '/oauth2/authorization/keycloak';
 
+/** The logged-in user, as the backend's /api/me sends it. */
+export interface CurrentUser {
+  username: string;
+}
+
 /**
- * Login and logout. The backend holds the tokens (Backend for Frontend, decision record 0005): the app
+ * Login, logout and the logged-in user. The backend holds the tokens (Backend for Frontend, decision record 0005): the app
  * only sends the browser to the right addresses.
  */
 @Injectable({ providedIn: 'root' })
@@ -17,6 +22,11 @@ export class Auth {
 
   login(): void {
     this.navigation.goTo(LOGIN_URL);
+  }
+
+  /** Who is logged in: the backend reads it from the session, the app never holds a token. */
+  currentUser(): Observable<CurrentUser> {
+    return this.http.get<CurrentUser>('/api/me');
   }
 
   /**
