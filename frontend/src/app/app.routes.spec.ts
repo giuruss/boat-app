@@ -5,6 +5,7 @@ import { NEVER } from 'rxjs';
 import { routes } from './app.routes';
 import { BoatApi } from './boats/boat-api';
 import { BoatDetail } from './boats/boat-detail';
+import { BoatForm } from './boats/boat-form';
 import { BoatList } from './boats/boat-list';
 import { NotFound } from './not-found/not-found';
 
@@ -30,6 +31,12 @@ describe('routes', () => {
     const harness = await RouterTestingHarness.create();
 
     expect(await harness.navigateByUrl('/boats/12', BoatDetail)).toBeInstanceOf(BoatDetail);
+  });
+
+  it('shows the form to add a boat at /boats/new, not a boat whose id would be "new"', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    expect(await harness.navigateByUrl('/boats/new', BoatForm)).toBeInstanceOf(BoatForm);
   });
 
   it.each(['/unknown', '/boats/12/unknown/page'])(

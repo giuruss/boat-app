@@ -132,6 +132,14 @@ describe('BoatList', () => {
     expect(TestBed.inject(Location).getState()).toMatchObject({ listPage: 2 });
   });
 
+  it('offers to add a boat, even when the fleet is empty', async () => {
+    boatApi.list.mockReturnValue(of(page([], 0, 0)));
+
+    await open('/boats');
+
+    expect(link('Add a boat')?.getAttribute('href')).toBe('/boats/new');
+  });
+
   it('shows no page links when all the boats fit on one page', async () => {
     boatApi.list.mockReturnValue(of(page([boat(1, 'Blue Whale')], 0, 1)));
 

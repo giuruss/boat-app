@@ -1,3 +1,16 @@
+/* The title on the left, "Add a boat" on the right, also on a phone. */
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.title h1 {
+  margin: 0;
+}
+
 .boats {
   list-style: none;
   margin: 0;

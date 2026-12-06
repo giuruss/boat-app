@@ -11,6 +11,18 @@ export interface Boat {
   createdAt: string;
 }
 
+/** A boat as the app sends it to create it: the backend sets the id and the creation date. */
+export interface BoatRequest {
+  name: string;
+  description: string;
+}
+
+/** One invalid field and its message, as listed in the backend's 400 answer (Problem Details). */
+export interface FieldError {
+  field: string;
+  message: string;
+}
+
 /** A page of boats, in Spring Data's page format. */
 export interface BoatPage {
   content: Boat[];
@@ -42,5 +54,13 @@ export class BoatApi {
   /** One boat. The backend answers 404 when it does not exist. */
   get(id: number): Observable<Boat> {
     return this.http.get<Boat>(`/api/boats/${id}`);
+  }
+
+  /**
+   * Creates a boat and returns it, with its id. The backend trims the values; on invalid values it
+   * answers 400 with the list of invalid fields.
+   */
+  create(boat: BoatRequest): Observable<Boat> {
+    return this.http.post<Boat>('/api/boats', boat);
   }
 }

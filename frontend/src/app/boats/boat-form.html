@@ -1,0 +1,45 @@
+<h1>Add a boat</h1>
+
+@if (formError(); as message) {
+  <p class="alert" role="alert">{{ message }}</p>
+}
+
+<form [formGroup]="form" (ngSubmit)="save()">
+  @let nameError = errorOf('name');
+  <div class="field">
+    <label for="name">Name</label>
+    <input
+      id="name"
+      type="text"
+      formControlName="name"
+      autocomplete="off"
+      [attr.aria-invalid]="nameError ? true : null"
+      [attr.aria-describedby]="nameError ? 'name-error' : null"
+    />
+    @if (nameError) {
+      <p id="name-error" class="field-error" role="alert">{{ nameError }}</p>
+    }
+  </div>
+
+  @let descriptionError = errorOf('description');
+  <div class="field">
+    <label for="description">Description <span class="optional">(optional)</span></label>
+    <textarea
+      id="description"
+      formControlName="description"
+      rows="5"
+      [attr.aria-invalid]="descriptionError ? true : null"
+      [attr.aria-describedby]="descriptionError ? 'description-error' : null"
+    ></textarea>
+    @if (descriptionError) {
+      <p id="description-error" class="field-error" role="alert">{{ descriptionError }}</p>
+    }
+  </div>
+
+  <div class="actions">
+    <button type="submit" class="primary" [disabled]="saving()">
+      {{ saving() ? 'Saving…' : 'Save' }}
+    </button>
+    <a class="button" routerLink="/boats">Cancel</a>
+  </div>
+</form>

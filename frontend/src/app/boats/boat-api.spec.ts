@@ -42,4 +42,21 @@ describe('BoatApi', () => {
 
     expect(await read).toEqual(boat);
   });
+
+  it('creates a boat', async () => {
+    const created = firstValueFrom(boatApi.create({ name: 'Sea Breeze', description: 'A fast sloop' }));
+
+    const request = http.expectOne('/api/boats');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ name: 'Sea Breeze', description: 'A fast sloop' });
+    const boat = {
+      id: 12,
+      name: 'Sea Breeze',
+      description: 'A fast sloop',
+      createdAt: '2026-12-05T10:00:00Z',
+    };
+    request.flush(boat);
+
+    expect(await created).toEqual(boat);
+  });
 });

@@ -34,15 +34,27 @@ a {
   color: var(--color-primary);
 }
 
-button {
+/* .button: a link that looks like a button, such as Cancel or "Add a boat". */
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: var(--touch-target);
   padding: 0.5rem 1rem;
   font: inherit;
   color: var(--color-primary);
+  text-decoration: none;
   background: #fff;
   border: 1px solid var(--color-primary);
   border-radius: var(--radius);
   cursor: pointer;
+}
+
+/* The main action of a page, such as Save. */
+.primary {
+  color: #fff;
+  background: var(--color-primary);
 }
 
 button:disabled {
