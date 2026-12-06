@@ -105,6 +105,7 @@ It does not log in: a scripted login would have to fill in Keycloak's login form
 - [0009. Keycloak setup: realm import, demo mode, two test users, no roles](docs/decisions/0009-keycloak-setup.md)
 - [0010. nginx as the reverse proxy](docs/decisions/0010-nginx-reverse-proxy.md)
 - [0011. Logout from the Angular app, and the ID token at logout](docs/decisions/0011-logout-from-the-angular-app.md)
+- [0012. Angular frontend: structure, forms and styling](docs/decisions/0012-angular-frontend-structure-and-styling.md)
 
 ## AI usage
 
