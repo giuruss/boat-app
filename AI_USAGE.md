@@ -98,5 +98,5 @@ Don't inspect the library jars: same rule as before, let the tests decide. Inste
 ## What was not delegated, and why
 
 - **The decisions themselves and their reasons:** they shape the whole project, and I am accountable for them.
-- **The development order:** it sets the priorities before the deadline: mandatory features first, optional ones at the end, with the CI built early because it protects the rest.
+- **The development order:** it sets the priorities before the deadline: mandatory features first, optional ones at the end, with two exceptions built early: the CI, because it protects the rest, and Swagger UI, added with the first endpoint so that the API could be tried before the frontend existed.
 - **The commits:** I review every diff, stage the files (`git add`) and commit myself. That is also why commit messages carry no `Co-Authored-By` line.
