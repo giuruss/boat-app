@@ -17,12 +17,15 @@
 } @else {
   <ul class="boats">
     @for (boat of current.boats.content; track boat.id) {
-      <li class="boat">
-        <span class="name">{{ boat.name }}</span>
-        @if (boat.description) {
-          <span class="description">{{ boat.description }}</span>
-        }
-        <span class="created">Added {{ boat.createdAt | date: 'd MMM y, HH:mm' }}</span>
+      <li>
+        <!-- The list's page goes with the link, so that the boat's page can lead back to it. -->
+        <a class="boat" [routerLink]="['/boats', boat.id]" [state]="fromList()">
+          <span class="name">{{ boat.name }}</span>
+          @if (boat.description) {
+            <span class="description">{{ boat.description }}</span>
+          }
+          <span class="created">Added {{ boat.createdAt | date: 'd MMM y, HH:mm' }}</span>
+        </a>
       </li>
     }
   </ul>

@@ -1,0 +1,125 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { Subject, of, throwError } from 'rxjs';
+import { Boat, BoatApi } from './boat-api';
+import { BoatDetail } from './boat-detail';
+
+describe('BoatDetail', () => {
+  let boatApi: { get: ReturnType<typeof vi.fn> };
+  let harness: RouterTestingHarness;
+
+  const seaBreeze: Boat = {
+    id: 12,
+    name: 'Sea Breeze',
+    description: 'A fast sloop',
+    createdAt: '2026-12-05T10:00:00Z',
+  };
+
+  beforeEach(async () => {
+    boatApi = { get: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'boats/:id', component: BoatDetail }]),
+        { provide: BoatApi, useValue: boatApi },
+      ],
+    });
+    harness = await RouterTestingHarness.create();
+  });
+
+  async function open(url: string): Promise<void> {
+    await harness.navigateByUrl(url, BoatDetail);
+    await harness.fixture.whenStable();
+  }
+
+  function element(): HTMLElement {
+    return harness.routeNativeElement as HTMLElement;
+  }
+
+  function text(): string {
+    return element().textContent ?? '';
+  }
+
+  function backLink(): HTMLAnchorElement {
+    return element().querySelector('a.back') as HTMLAnchorElement;
+  }
+
+  it('shows a loading state, then the boat', async () => {
+    const answer = new Subject<Boat>();
+    boatApi.get.mockReturnValue(answer);
+
+    await open('/boats/12');
+    expect(text()).toContain('Loading…');
+
+    answer.next(seaBreeze);
+    await harness.fixture.whenStable();
+
+    expect(boatApi.get).toHaveBeenCalledWith(12);
+    expect(text()).not.toContain('Loading…');
+    expect(element().querySelector('h1')?.textContent).toBe('Sea Breeze');
+    expect(text()).toContain('A fast sloop');
+    expect(text()).toContain('Added');
+  });
+
+  it('says when the boat has no description', async () => {
+    boatApi.get.mockReturnValue(of({ ...seaBreeze, description: null }));
+
+    await open('/boats/12');
+
+    expect(text()).toContain('No description.');
+  });
+
+  it('shows that the boat does not exist when the backend answers 404', async () => {
+    boatApi.get.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+
+    await open('/boats/12');
+
+    expect(element().querySelector('h1')?.textContent).toBe('Boat not found');
+    expect(text()).toContain('This boat does not exist. It may have been deleted.');
+    expect(element().querySelector('button')).toBeNull();
+  });
+
+  it.each(['abc', '0', '-1', '1.5', '99999999999999999999'])(
+    'shows that the boat does not exist for the id %s, without asking the backend',
+    async (id) => {
+      await open(`/boats/${id}`);
+
+      expect(boatApi.get).not.toHaveBeenCalled();
+      expect(element().querySelector('h1')?.textContent).toBe('Boat not found');
+    },
+  );
+
+  it('shows an error when the boat cannot be loaded, and loads it again on request', async () => {
+    boatApi.get.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+    await open('/boats/12');
+
+    expect(text()).toContain('The boat could not be loaded. Please try again later.');
+
+    boatApi.get.mockReturnValueOnce(of(seaBreeze));
+    (element().querySelector('.alert button') as HTMLButtonElement).click();
+    await harness.fixture.whenStable();
+
+    expect(boatApi.get).toHaveBeenCalledTimes(2);
+    expect(element().querySelector('h1')?.textContent).toBe('Sea Breeze');
+    expect(text()).not.toContain('could not be loaded');
+  });
+
+  it('leads back to the first page of the list when opened directly', async () => {
+    boatApi.get.mockReturnValue(of(seaBreeze));
+
+    await open('/boats/12');
+
+    expect(backLink().getAttribute('href')).toBe('/boats');
+  });
+
+  it('leads back to the page of the list the user came from', async () => {
+    boatApi.get.mockReturnValue(of(seaBreeze));
+
+    // As the list's link sends it: its page number, in the browser history's state.
+    await TestBed.inject(Router).navigateByUrl('/boats/12', { state: { listPage: 3 } });
+    await harness.fixture.whenStable();
+
+    expect(backLink().getAttribute('href')).toBe('/boats?page=3');
+  });
+});

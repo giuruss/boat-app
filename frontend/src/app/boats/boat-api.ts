@@ -38,4 +38,9 @@ export class BoatApi {
   list(page: number): Observable<BoatPage> {
     return this.http.get<BoatPage>('/api/boats', { params: { page } });
   }
+
+  /** One boat. The backend answers 404 when it does not exist. */
+  get(id: number): Observable<Boat> {
+    return this.http.get<Boat>(`/api/boats/${id}`);
+  }
 }

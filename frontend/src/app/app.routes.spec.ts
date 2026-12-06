@@ -4,13 +4,17 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { NEVER } from 'rxjs';
 import { routes } from './app.routes';
 import { BoatApi } from './boats/boat-api';
+import { BoatDetail } from './boats/boat-detail';
 import { BoatList } from './boats/boat-list';
 import { NotFound } from './not-found/not-found';
 
 describe('routes', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes), { provide: BoatApi, useValue: { list: () => NEVER } }],
+      providers: [
+        provideRouter(routes),
+        { provide: BoatApi, useValue: { list: () => NEVER, get: () => NEVER } },
+      ],
     });
   });
 
@@ -20,6 +24,12 @@ describe('routes', () => {
     await harness.navigateByUrl('/', BoatList);
 
     expect(TestBed.inject(Router).url).toBe('/boats');
+  });
+
+  it("shows a boat's page at /boats/:id", async () => {
+    const harness = await RouterTestingHarness.create();
+
+    expect(await harness.navigateByUrl('/boats/12', BoatDetail)).toBeInstanceOf(BoatDetail);
   });
 
   it.each(['/unknown', '/boats/12/unknown/page'])(

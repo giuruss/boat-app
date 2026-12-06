@@ -5,6 +5,11 @@ import { ActivatedRoute, Params, RouterLink } from '@angular/router';
 import { BehaviorSubject, Observable, catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { BoatApi, BoatPage } from './boat-api';
 
+/** What the list passes to a boat's page, in the browser history: the list page the user was on. */
+export interface FromList {
+  listPage: number;
+}
+
 /** What the list shows: one state at a time. */
 type ListState =
   | { status: 'loading' }
@@ -51,6 +56,11 @@ export class BoatList {
 
   protected retry(): void {
     this.retries.next();
+  }
+
+  /** Kept in the browser history with the link to a boat, so that its page can lead back here. */
+  protected fromList(): FromList {
+    return { listPage: this.page() };
   }
 
   /** The query parameters of a page's link: none for the first page, so that its address is /boats. */

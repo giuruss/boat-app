@@ -31,4 +31,15 @@ describe('BoatApi', () => {
 
     expect(await list).toEqual(page);
   });
+
+  it('reads one boat', async () => {
+    const read = firstValueFrom(boatApi.get(12));
+
+    const request = http.expectOne('/api/boats/12');
+    expect(request.request.method).toBe('GET');
+    const boat = { id: 12, name: 'Sea Breeze', description: null, createdAt: '2026-12-05T10:00:00Z' };
+    request.flush(boat);
+
+    expect(await read).toEqual(boat);
+  });
 });

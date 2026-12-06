@@ -1,9 +1,15 @@
+import { Location } from '@angular/common';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { Boat, BoatApi, BoatPage } from './boat-api';
 import { BoatList } from './boat-list';
+
+/** Stands for the boat's page, which these tests do not need. */
+@Component({ template: '' })
+class BoatPageStub {}
 
 describe('BoatList', () => {
   let boatApi: { list: ReturnType<typeof vi.fn> };
@@ -13,7 +19,10 @@ describe('BoatList', () => {
     boatApi = { list: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([{ path: 'boats', component: BoatList }]),
+        provideRouter([
+          { path: 'boats', component: BoatList },
+          { path: 'boats/:id', component: BoatPageStub },
+        ]),
         { provide: BoatApi, useValue: boatApi },
       ],
     });
@@ -107,6 +116,20 @@ describe('BoatList', () => {
     await open('/boats?page=2');
     expect(link('Previous')).toBeDefined();
     expect(link('Next')).toBeUndefined();
+  });
+
+  it("links each boat to its page, which receives the list's page number", async () => {
+    boatApi.list.mockReturnValue(of(page([boat(12, 'Sea Breeze')], 1, 11)));
+    await open('/boats?page=2');
+
+    const boatLink = element().querySelector('a.boat') as HTMLAnchorElement;
+    expect(boatLink.getAttribute('href')).toBe('/boats/12');
+
+    boatLink.click();
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/boats/12');
+    expect(TestBed.inject(Location).getState()).toMatchObject({ listPage: 2 });
   });
 
   it('shows no page links when all the boats fit on one page', async () => {

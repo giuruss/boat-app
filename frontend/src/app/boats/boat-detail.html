@@ -1,0 +1,22 @@
+<a class="back" routerLink="/boats" [queryParams]="backToList">Back to the list</a>
+
+@let current = state();
+@if (current.status === 'loading') {
+  <p role="status">Loading…</p>
+} @else if (current.status === 'error') {
+  <div class="alert" role="alert">
+    <p>The boat could not be loaded. Please try again later.</p>
+    <button type="button" (click)="retry()">Try again</button>
+  </div>
+} @else if (current.status === 'not-found') {
+  <h1>Boat not found</h1>
+  <p>This boat does not exist. It may have been deleted.</p>
+} @else {
+  <h1 class="name">{{ current.boat.name }}</h1>
+  @if (current.boat.description) {
+    <p class="description">{{ current.boat.description }}</p>
+  } @else {
+    <p class="no-description">No description.</p>
+  }
+  <p class="created">Added {{ current.boat.createdAt | date: 'd MMM y, HH:mm' }}</p>
+}

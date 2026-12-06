@@ -7,19 +7,27 @@
   gap: 0.75rem;
 }
 
+/* The whole card is the link to the boat's page: an easy target on a phone. */
 .boat {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
   padding: 0.75rem 1rem;
+  color: inherit;
+  text-decoration: none;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   /* A long name or description without spaces still wraps on a phone. */
   overflow-wrap: anywhere;
 }
 
+.boat:hover {
+  border-color: var(--color-primary);
+}
+
 .name {
   font-weight: 600;
+  color: var(--color-primary);
 }
 
 /* At most two lines of description in the list: the full text is on the boat's page. */

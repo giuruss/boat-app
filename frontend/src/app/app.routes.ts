@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { BoatDetail } from './boats/boat-detail';
 import { BoatList } from './boats/boat-list';
 import { NotFound } from './not-found/not-found';
 
@@ -6,6 +7,7 @@ import { NotFound } from './not-found/not-found';
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'boats' },
   { path: 'boats', component: BoatList },
+  { path: 'boats/:id', component: BoatDetail },
   // Any other address, for example a mistyped one. Must stay last: the router tries the routes in order.
   { path: '**', component: NotFound },
 ];

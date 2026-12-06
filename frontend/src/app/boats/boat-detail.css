@@ -1,0 +1,22 @@
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  margin-bottom: 0.5rem;
+}
+
+/* A long name or description without spaces still wraps on a phone. */
+.name,
+.description {
+  overflow-wrap: anywhere;
+}
+
+/* Keeps the line breaks typed in the description. */
+.description {
+  white-space: pre-line;
+}
+
+.no-description,
+.created {
+  color: var(--color-muted);
+}
