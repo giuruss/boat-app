@@ -41,19 +41,21 @@ Record these answers in CLAUDE.md. Then start with commit 1 only, and stop so I 
 Asking for a plan before any file is written (the first endpoint, step 2):
 
 ```text
-[PLACEHOLDER: copy verbatim from the session history the prompt that starts "Commit 2 is done and pushed (e998147). Go on with commit 3…"]
+Commit 2 is done and pushed (e998147). Go on with commit 3 as planned in CLAUDE.md: the paginated GET /api/boats, springdoc for Swagger UI, and the README line about open-in-view.
+Before writing any file, list in a few lines: the files you will create or change, how the page size limits and the fixed order are applied, the JSON shape of a page, and which test level checks what. Then wait for my approval.
+[…]
 ```
 
 Diagnosing an error on Keycloak's account page (step 3):
 
 ```text
-[PLACEHOLDER: copy verbatim from the session history the prompt that starts "In a private window, http://localhost:8180/realms/boat-app/account shows…"]
+In a private window, http://localhost:8180/realms/boat-app/account shows "Something went wrong. Sorry, an unexpected error has occurred.", before any login form. Find the cause in Keycloak's logs, explain it to me, and propose a fix before changing anything.
 ```
 
 Refusing an inspection of the Spring Boot jars, and asking for a test that can prove the setting (step 3):
 
 ```text
-[PLACEHOLDER: copy verbatim from the session history the message of commit 6 of step 3 that refuses the inspection of the Spring Boot jars]
+Don't inspect the library jars: same rule as before, let the tests decide. Instead, move this test out of the @WebMvcTest slice into a @SpringBootTest with MockMvc, where the full auto-configuration is loaded. Reuse an existing @SpringBootTest class if one fits; otherwise tell me what you would create before creating it. Then run it with the setting (it must pass), and without the setting (it must fail with a redirect_uri that is not localhost:8080). Show me both results.
 ```
 
 ## How AI output was validated
@@ -78,6 +80,7 @@ Refusing an inspection of the Spring Boot jars, and asking for a test that can p
   - The logout for the Angular app was written test first: before the backend changed, one test showed that a form with the raw CSRF cookie value is refused (403), and the new logout test failed (302 instead of 200).
   - Swagger UI's CSRF test was run before the setting existed, to see it fail, then with the setting, to see it pass.
   - Before letting Claude Code change SecurityConfiguration, I asked it to run the new tests without the fix and show me which ones failed, and on which line: a test that never fails proves nothing. Only the test with an API address opened in the browser failed, so the bug did not come from Angular's calls, as the plan had assumed. I did the same at commit 6 of step 4: Claude Code noted it had not checked that the history test could fail, so I had it remove replaceUrl, saw the test fail, then had it put back.
+  - For the search, I had the test that checks that `%` and `_` are matched literally first run against a temporary query without escaping, to see it fail; it failed on the `%` case. The temporary query was then removed.
 - Diagnosis on evidence:
   - A filter was added to send the CSRF cookie, on a wrong diagnosis (the real cause of the missing cookie was test order). It was removed after an experiment showed that Spring's CSRF setup for single-page applications (`csrf().spa()`) already sends it.
   - Failing tests were corrected only on evidence, never weakened: one assumed an absolute `Location` header instead of a relative one, another a behaviour Spring does not have (it redirects only requests that ask for a page, so the test now sends `Accept: text/html`, with the same expected redirection).
@@ -90,9 +93,10 @@ Refusing an inspection of the Spring Boot jars, and asking for a test that can p
   - When Claude Code kept inspecting library sources (six commands in a row), I stopped it and asked it to write the code and let the tests decide.
   - I refused a command that touched the Git index (`git add -N`, then `git reset`, only to list the new files), and asked for read-only Git commands instead.
 - Reading the diffs: I refused an `application.yml` edit that inserted `server:` in the middle of `spring:`. It would silently have moved `spring.jpa.open-in-view` under `server:`: the YAML was valid, and Spring would have started without any error, ignoring the setting.
+- Accessibility: while adding dark mode, I had the colour contrasts checked against the accessibility thresholds (4.5:1 for text, 3:1 for the borders of form fields). The check showed that the form field borders were too pale; I had them fixed in a separate commit, with their own colour, while decorative lines kept the old one.
 
 ## What was not delegated, and why
 
 - **The decisions themselves and their reasons:** they shape the whole project, and I am accountable for them.
-- **The development order.**
+- **The development order:** it sets the priorities before the deadline: mandatory features first, optional ones at the end, with the CI built early because it protects the rest.
 - **The commits:** I review every diff, stage the files (`git add`) and commit myself. That is also why commit messages carry no `Co-Authored-By` line.
