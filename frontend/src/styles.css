@@ -7,7 +7,10 @@
   --color-background: #fff;
   --color-text: #1a1a1a;
   --color-muted: #5f6368;
+  /* Decorative lines, such as the cards and the header's bottom line. */
   --color-border: #d0d4d9;
+  /* A form field's border, its only outline: it needs a 3:1 contrast with the background. */
+  --color-field-border: #868c94;
   --color-primary: #0b5cad;
   /* The text on a primary button. */
   --color-on-primary: #fff;
@@ -25,6 +28,7 @@
     --color-text: #e8eaed;
     --color-muted: #9aa0a6;
     --color-border: #6b7178;
+    --color-field-border: #6b7178;
     --color-primary: #8ab4f8;
     --color-on-primary: #121417;
     --color-error: #f28b82;

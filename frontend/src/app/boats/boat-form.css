@@ -24,7 +24,7 @@ textarea {
   color: inherit;
   /* The page's own background rather than the browser's, so that the checked contrast holds. */
   background: var(--color-background);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-field-border);
   border-radius: var(--radius);
 }
 
