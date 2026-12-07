@@ -100,7 +100,7 @@ It does not log in: a scripted login would have to fill in Keycloak's login form
 
 ## Optional features
 
-Everything mandatory came first, and the optional features at the end. Built:
+Everything mandatory came first, and the optional features at the end, with two exceptions built early: the first two below. Built:
 
 - **Continuous integration** (GitHub Actions), built early because it protects all the mandatory work by catching regressions from the first day.
 - **Swagger UI** (OpenAPI), added with the first endpoints so that the API could be tried during development; see Build and run.
